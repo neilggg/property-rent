@@ -1,4 +1,6 @@
 node_modules
+# Windows 生成的锁文件缺少 Linux 原生可选依赖，容器内按 package.json 重新解析
+package-lock.json
 dist
 unpackage
 .hbuilderx

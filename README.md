@@ -106,7 +106,7 @@ docker cp property-rent:/app/data/property_rent.db ./property_rent.db
 
 ### 方式一：直接运行后端（先构建前端）
 ```bash
-npm ci
+npm install                             # Linux 下请用 npm install（Windows 生成的 lock 缺少 Linux 原生可选依赖）
 # 本项目 manifest.json 在根目录（HBuilderX 结构），需指定 UNI_INPUT_DIR
 UNI_INPUT_DIR=$PWD npm run build:h5     # 生成 dist/build/h5（Windows PowerShell: $env:UNI_INPUT_DIR=(Get-Location); npm run build:h5）
 python server/app.py                    # 默认监听 8080，可通过 PORT / ACCESS_TOKEN / DATA_DIR / STATIC_DIR 修改

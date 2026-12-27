@@ -3,8 +3,9 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-COPY package.json package-lock.json ./
-RUN npm ci
+COPY package.json ./
+# Windows 生成的 package-lock.json 仅含 win32 原生可选依赖，容器内重新解析以获得 Linux 的 rollup/esbuild 二进制
+RUN npm install --no-audit --no-fund
 
 # 本项目采用 HBuilderX 根目录结构（manifest.json 在根目录而非 src/），需显式指定输入目录
 ENV UNI_INPUT_DIR=/app
