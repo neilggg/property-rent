@@ -1,0 +1,17 @@
+node_modules
+dist
+unpackage
+.hbuilderx
+.workbuddy
+.git
+.gitignore
+*.md
+Dockerfile
+.dockerignore
+nginx.conf
+server/data
+__pycache__
+*.pyc
+*.db
+*.db-wal
+*.db-shm

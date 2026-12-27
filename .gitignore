@@ -1,0 +1,7 @@
+node_modules
+dist
+unpackage
+.hbuilderx
+.workbuddy
+
+.git-sha1-backup

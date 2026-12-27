@@ -1,0 +1,79 @@
+{
+    "pages" : [
+        {
+            "path": "pages/index/index",
+            "style": {
+                "navigationBarTitleText": "物业收租管理",
+                "enablePullDownRefresh": true
+            }
+        },
+        {
+            "path": "pages/property/list",
+            "style": {
+                "navigationBarTitleText": "物业列表"
+            }
+        },
+        {
+            "path": "pages/property/detail",
+            "style": {
+                "navigationBarTitleText": "物业详情"
+            }
+        },
+        {
+            "path": "pages/property/edit",
+            "style": {
+                "navigationBarTitleText": "编辑物业"
+            }
+        },
+        {
+            "path": "pages/property/tenant-history",
+            "style": {
+                "navigationBarTitleText": "历史租客"
+            }
+        },
+        {
+            "path": "pages/rent/collect",
+            "style": {
+                "navigationBarTitleText": "收租登记"
+            }
+        },
+        {
+            "path": "pages/rent/receipt",
+            "style": {
+                "navigationBarTitleText": "收据"
+            }
+        },
+        {
+            "path": "pages/statistics/index",
+            "style": {
+                "navigationBarTitleText": "统计报表"
+            }
+        }
+    ],
+    "globalStyle" : {
+        "navigationBarTextStyle": "white",
+        "navigationBarTitleText": "物业收租管理",
+        "navigationBarBackgroundColor": "#2979ff",
+        "backgroundColor": "#F8F8F8"
+    },
+    "tabBar": {
+        "color": "#999999",
+        "selectedColor": "#ffffff",
+        "borderStyle": "black",
+        "backgroundColor": "#ffffff",
+        "list": [
+            {
+                "pagePath": "pages/index/index",
+                "text": "首页"
+            },
+            {
+                "pagePath": "pages/property/list",
+                "text": "物业"
+            },
+            {
+                "pagePath": "pages/statistics/index",
+                "text": "统计"
+            }
+        ]
+    }
+}
