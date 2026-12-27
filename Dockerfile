@@ -24,7 +24,12 @@ ENV PYTHONUNBUFFERED=1 \
 
 COPY server/app.py /app/app.py
 COPY --from=builder /app/dist/build/h5 /app/static
-RUN mkdir -p /app/data && chown -R 10001:10001 /app/data && chmod 700 /app/data
+# Windows 上下文复制的文件可能丢失其他用户的读权限，显式修正后再切换到非 root 用户
+RUN chmod 0644 /app/app.py \
+    && chmod -R a+rX /app/static \
+    && mkdir -p /app/data \
+    && chown -R 10001:10001 /app/data \
+    && chmod 700 /app/data
 
 USER 10001:10001
 EXPOSE 8080
