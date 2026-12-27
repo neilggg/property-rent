@@ -5,3 +5,9 @@ unpackage
 .workbuddy
 
 .git-sha1-backup
+server/data
+*.db
+*.db-wal
+*.db-shm
+__pycache__
+*.pyc
