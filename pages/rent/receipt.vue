@@ -436,6 +436,18 @@ export default {
 
       return chineseStr
     },
+    escapeHtml(value) {
+      return String(value === null || value === undefined ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+    },
+    safeSignature() {
+      const sig = this.signatureData || ''
+      return /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(sig) ? sig : ''
+    },
     printReceipt() {
       // #ifdef H5
       this.printH5()
@@ -450,36 +462,42 @@ export default {
       // #endif
     },
     printH5() {
+      const e = (v) => this.escapeHtml(v)
       let feeRows = ''
       if (this.record.baseRent) {
-        feeRows += `<div class="receipt-row"><span class="receipt-label">基础租金：</span><span class="receipt-value">¥ ${this.formatMoney(this.record.baseRent)} 元</span></div>`
+        feeRows += `<div class="receipt-row"><span class="receipt-label">基础租金：</span><span class="receipt-value">¥ ${e(this.formatMoney(this.record.baseRent))} 元</span></div>`
       }
       if (this.record.electricityFee) {
-        feeRows += `<div class="receipt-row"><span class="receipt-label">电费：</span><span class="receipt-value">¥ ${this.formatMoney(this.record.electricityFee)} 元（${this.formatMoney(this.record.electricityUsage)}度 × ${this.formatMoney(this.record.electricityRate)}元/度）</span></div>`
+        feeRows += `<div class="receipt-row"><span class="receipt-label">电费：</span><span class="receipt-value">¥ ${e(this.formatMoney(this.record.electricityFee))} 元（${e(this.formatMoney(this.record.electricityUsage))}度 × ${e(this.formatMoney(this.record.electricityRate))}元/度）</span></div>`
       }
       if (this.record.waterFee) {
-        feeRows += `<div class="receipt-row"><span class="receipt-label">水费：</span><span class="receipt-value">¥ ${this.formatMoney(this.record.waterFee)} 元（${this.formatMoney(this.record.waterUsage)}吨 × ${this.formatMoney(this.record.waterRate)}元/吨）</span></div>`
+        feeRows += `<div class="receipt-row"><span class="receipt-label">水费：</span><span class="receipt-value">¥ ${e(this.formatMoney(this.record.waterFee))} 元（${e(this.formatMoney(this.record.waterUsage))}吨 × ${e(this.formatMoney(this.record.waterRate))}元/吨）</span></div>`
       }
       if (this.record.otherFee) {
         if (this.record.otherFeeItems && this.record.otherFeeItems.length > 0) {
-          feeRows += `<div class="receipt-row"><span class="receipt-label">其他费用明细：</span><span class="receipt-value">¥ ${this.formatMoney(this.record.otherFee)} 元</span></div>`
+          feeRows += `<div class="receipt-row"><span class="receipt-label">其他费用明细：</span><span class="receipt-value">¥ ${e(this.formatMoney(this.record.otherFee))} 元</span></div>`
           this.record.otherFeeItems.forEach(item => {
-            feeRows += `<div class="receipt-row" style="font-size:13px;padding-left:20px;"><span class="receipt-label">${item.name || '未命名'}：</span><span class="receipt-value">¥ ${this.formatMoney(item.amount)} 元</span></div>`
+            feeRows += `<div class="receipt-row" style="font-size:13px;padding-left:20px;"><span class="receipt-label">${e(item.name || '未命名')}：</span><span class="receipt-value">¥ ${e(this.formatMoney(item.amount))} 元</span></div>`
           })
         } else {
-          feeRows += `<div class="receipt-row"><span class="receipt-label">其他费用：</span><span class="receipt-value">¥ ${this.formatMoney(this.record.otherFee)} 元</span></div>`
+          feeRows += `<div class="receipt-row"><span class="receipt-label">其他费用：</span><span class="receipt-value">¥ ${e(this.formatMoney(this.record.otherFee))} 元</span></div>`
         }
       }
 
-      const signatureHtml = this.signatureData
-        ? `<img src="${this.signatureData}" style="max-height:120px;max-width:300px;vertical-align:middle;" />`
+      const sig = this.safeSignature()
+      const signatureHtml = sig
+        ? `<img src="${sig}" style="max-height:120px;max-width:300px;vertical-align:middle;" />`
         : '<div style="width:250px;height:60px;border-bottom:1px solid #333;"></div>'
 
       const printWindow = window.open('', '_blank')
+      if (!printWindow) {
+        uni.showToast({ title: '请允许弹出窗口后重试', icon: 'none' })
+        return
+      }
       printWindow.document.write(`
         <html>
         <head>
-          <title>租金收据 - ${this.displayPropertyName || ''}</title>
+          <title>租金收据 - ${e(this.displayPropertyName || '')}</title>
           <style>
             * { margin: 0; padding: 0; box-sizing: border-box; }
             body { font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif; padding: 40px; background: #fff; }
@@ -503,22 +521,22 @@ export default {
           <div class="receipt">
             <div class="receipt-header">
               <span class="receipt-title">租金收据</span>
-              <span class="receipt-no">收据编号：${this.record.receiptNo || ''}</span>
+              <span class="receipt-no">收据编号：${e(this.record.receiptNo || '')}</span>
             </div>
             <div class="receipt-line"></div>
-            <div class="receipt-row"><span class="receipt-label">收款日期：</span><span class="receipt-value">${this.record.paidDate || ''}</span></div>
-            <div class="receipt-row"><span class="receipt-label">交租人：</span><span class="receipt-value">${this.displayTenantName}</span></div>
-            <div class="receipt-row"><span class="receipt-label">联系电话：</span><span class="receipt-value">${this.displayTenantPhone}</span></div>
-            <div class="receipt-row"><span class="receipt-label">物业名称：</span><span class="receipt-value">${this.displayPropertyName}</span></div>
-            <div class="receipt-row"><span class="receipt-label">物业地址：</span><span class="receipt-value">${this.displayPropertyAddress}</span></div>
-            <div class="receipt-row"><span class="receipt-label">租金月份：</span><span class="receipt-value">${this.record.year || ''}年${this.record.month || ''}月</span></div>
+            <div class="receipt-row"><span class="receipt-label">收款日期：</span><span class="receipt-value">${e(this.record.paidDate || '')}</span></div>
+            <div class="receipt-row"><span class="receipt-label">交租人：</span><span class="receipt-value">${e(this.displayTenantName)}</span></div>
+            <div class="receipt-row"><span class="receipt-label">联系电话：</span><span class="receipt-value">${e(this.displayTenantPhone)}</span></div>
+            <div class="receipt-row"><span class="receipt-label">物业名称：</span><span class="receipt-value">${e(this.displayPropertyName)}</span></div>
+            <div class="receipt-row"><span class="receipt-label">物业地址：</span><span class="receipt-value">${e(this.displayPropertyAddress)}</span></div>
+            <div class="receipt-row"><span class="receipt-label">租金月份：</span><span class="receipt-value">${e(this.record.year || '')}年${e(this.record.month || '')}月</span></div>
             <div class="receipt-line"></div>
             ${feeRows}
-            <div class="receipt-row"><span class="receipt-label">应收合计：</span><span class="receipt-value">¥ ${this.formatMoney(this.record.expectedAmount)} 元</span></div>
-            <div class="receipt-row receipt-amount-highlight"><span class="receipt-label" style="font-weight:700;">实收金额：</span><span class="receipt-value">¥ ${this.formatMoney(this.record.paidAmount)} 元</span></div>
-            <div class="receipt-row"><span class="receipt-label">大写金额：</span><span class="receipt-value">${this.amountInChinese}</span></div>
-            <div class="receipt-row"><span class="receipt-label">支付方式：</span><span class="receipt-value">${this.record.paymentMethod || '/'}</span></div>
-            ${this.record.notes ? `<div class="receipt-row"><span class="receipt-label">备注：</span><span class="receipt-value">${this.record.notes}</span></div>` : ''}
+            <div class="receipt-row"><span class="receipt-label">应收合计：</span><span class="receipt-value">¥ ${e(this.formatMoney(this.record.expectedAmount))} 元</span></div>
+            <div class="receipt-row receipt-amount-highlight"><span class="receipt-label" style="font-weight:700;">实收金额：</span><span class="receipt-value">¥ ${e(this.formatMoney(this.record.paidAmount))} 元</span></div>
+            <div class="receipt-row"><span class="receipt-label">大写金额：</span><span class="receipt-value">${e(this.amountInChinese)}</span></div>
+            <div class="receipt-row"><span class="receipt-label">支付方式：</span><span class="receipt-value">${e(this.record.paymentMethod || '/')}</span></div>
+            ${this.record.notes ? `<div class="receipt-row"><span class="receipt-label">备注：</span><span class="receipt-value">${e(this.record.notes)}</span></div>` : ''}
             <div class="receipt-line"></div>
             <div class="receipt-footer">
               <div class="receipt-footer-item">
@@ -567,26 +585,28 @@ export default {
       })
     },
     generateReceiptHTML() {
+      const e = (v) => this.escapeHtml(v)
       let feeRows = ''
       if (this.record.baseRent) {
-        feeRows += `<p>基础租金：¥${this.formatMoney(this.record.baseRent)}元</p>`
+        feeRows += `<p>基础租金：¥${e(this.formatMoney(this.record.baseRent))}元</p>`
       }
       if (this.record.electricityFee) {
-        feeRows += `<p>电费：¥${this.formatMoney(this.record.electricityFee)}元（${this.formatMoney(this.record.electricityUsage)}度 × ${this.formatMoney(this.record.electricityRate)}元/度）</p>`
+        feeRows += `<p>电费：¥${e(this.formatMoney(this.record.electricityFee))}元（${e(this.formatMoney(this.record.electricityUsage))}度 × ${e(this.formatMoney(this.record.electricityRate))}元/度）</p>`
       }
       if (this.record.waterFee) {
-        feeRows += `<p>水费：¥${this.formatMoney(this.record.waterFee)}元（${this.formatMoney(this.record.waterUsage)}吨 × ${this.formatMoney(this.record.waterRate)}元/吨）</p>`
+        feeRows += `<p>水费：¥${e(this.formatMoney(this.record.waterFee))}元（${e(this.formatMoney(this.record.waterUsage))}吨 × ${e(this.formatMoney(this.record.waterRate))}元/吨）</p>`
       }
       if (this.record.otherFee) {
         if (this.record.otherFeeItems && this.record.otherFeeItems.length > 0) {
-          feeRows += `<p>其他费用合计：¥${this.formatMoney(this.record.otherFee)}元</p>`
+          feeRows += `<p>其他费用合计：¥${e(this.formatMoney(this.record.otherFee))}元</p>`
           this.record.otherFeeItems.forEach(item => {
-            feeRows += `<p style="padding-left:20px;font-size:13px;">${item.name || '未命名'}：¥${this.formatMoney(item.amount)}元</p>`
+            feeRows += `<p style="padding-left:20px;font-size:13px;">${e(item.name || '未命名')}：¥${e(this.formatMoney(item.amount))}元</p>`
           })
         } else {
-          feeRows += `<p>其他费用：¥${this.formatMoney(this.record.otherFee)}元</p>`
+          feeRows += `<p>其他费用：¥${e(this.formatMoney(this.record.otherFee))}元</p>`
         }
       }
+      const sig = this.safeSignature()
       return `
         <html><head><meta charset="utf-8"><style>
           body { font-family: sans-serif; padding: 20px; }
@@ -597,22 +617,22 @@ export default {
         </style></head><body>
           <div class="receipt">
             <div class="receipt-title">租金收据</div>
-            <p>收据编号：${this.record.receiptNo || ''}</p>
-            <p>收款日期：${this.record.paidDate || ''}</p>
-            <p>物业名称：${this.displayPropertyName}</p>
-            <p>物业地址：${this.displayPropertyAddress}</p>
-            <p>交租人：${this.displayTenantName}</p>
-            <p>联系电话：${this.displayTenantPhone}</p>
-            <p>租金月份：${this.record.year || ''}年${this.record.month || ''}月</p>
+            <p>收据编号：${e(this.record.receiptNo || '')}</p>
+            <p>收款日期：${e(this.record.paidDate || '')}</p>
+            <p>物业名称：${e(this.displayPropertyName)}</p>
+            <p>物业地址：${e(this.displayPropertyAddress)}</p>
+            <p>交租人：${e(this.displayTenantName)}</p>
+            <p>联系电话：${e(this.displayTenantPhone)}</p>
+            <p>租金月份：${e(this.record.year || '')}年${e(this.record.month || '')}月</p>
             <hr>
             ${feeRows}
-            <p>应收合计：¥${this.formatMoney(this.record.expectedAmount)}元</p>
-            <p style="font-size:20px;font-weight:bold;">实收金额：¥${this.formatMoney(this.record.paidAmount)}元</p>
-            <p>大写：${this.amountInChinese}</p>
-            <p>支付方式：${this.record.paymentMethod || ''}</p>
+            <p>应收合计：¥${e(this.formatMoney(this.record.expectedAmount))}元</p>
+            <p style="font-size:20px;font-weight:bold;">实收金额：¥${e(this.formatMoney(this.record.paidAmount))}元</p>
+            <p>大写：${e(this.amountInChinese)}</p>
+            <p>支付方式：${e(this.record.paymentMethod || '')}</p>
             <div class="receipt-footer" style="display:flex;align-items:center;">
               <span>收款人（签字）：</span>
-              ${this.signatureData ? `<img src="${this.signatureData}" class="signature-img" />` : '<span style="display:inline-block;width:250px;height:60px;border-bottom:1px solid #333;"></span>'}
+              ${sig ? `<img src="${sig}" class="signature-img" />` : '<span style="display:inline-block;width:250px;height:60px;border-bottom:1px solid #333;"></span>'}
             </div>
           </div>
         </body></html>

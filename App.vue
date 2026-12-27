@@ -6,6 +6,7 @@ export default {
     console.log('App Launch - 物业收租管理系统启动')
     try {
       await storage.initSampleData()
+      await storage.migrateLegacyLocalData()
     } catch (e) {
       console.error('初始化后端数据失败', e)
     }

@@ -9,19 +9,23 @@ RUN npm ci
 COPY . .
 RUN npm run build:h5
 
-# 阶段二：运行后端 API（SQLite 持久化）+ 托管前端静态页面，单容器单端口
+# 阶段二：运行后端 API（SQLite 持久化）+ 托管前端静态页面，非 root 运行
 FROM python:3.12-slim
 
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
     DATA_DIR=/app/data \
     STATIC_DIR=/app/static \
-    PORT=80
+    PORT=8080
 
 COPY server/app.py /app/app.py
 COPY --from=builder /app/dist/build/h5 /app/static
-RUN mkdir -p /app/data
+RUN mkdir -p /app/data && chown -R 10001:10001 /app/data && chmod 700 /app/data
 
-VOLUME ["/app/data"]
-EXPOSE 80
+USER 10001:10001
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8080')+'/api/health',timeout=2)"
+
 CMD ["python", "/app/app.py"]

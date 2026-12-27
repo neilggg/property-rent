@@ -25,8 +25,13 @@ let state = {
   initialized: false
 }
 
+const AUTH_STORAGE_KEY = 'pr_access_token'
+const MIGRATED_STORAGE_KEY = 'pr_local_migrated'
+
 let loadingPromise = null
 let bootstrapPromise = null
+let authPromise = null
+let accessToken = ''
 
 function showError(message) {
   if (typeof uni !== 'undefined' && uni.showToast) {
@@ -34,33 +39,137 @@ function showError(message) {
   }
 }
 
+function getStoredToken() {
+  try {
+    return uni.getStorageSync(AUTH_STORAGE_KEY) || ''
+  } catch (e) {
+    return ''
+  }
+}
+
+function setAccessToken(token) {
+  accessToken = String(token || '').trim()
+  try {
+    if (accessToken) {
+      uni.setStorageSync(AUTH_STORAGE_KEY, accessToken)
+    } else {
+      uni.removeStorageSync(AUTH_STORAGE_KEY)
+    }
+  } catch (e) {
+    console.error('保存访问密码失败', e)
+  }
+}
+
 /**
- * 统一的后端请求封装
+ * 统一的后端请求封装（自动携带访问密码，401 时清除本地凭证）
  */
 function request(method, path, data) {
   return new Promise((resolve, reject) => {
+    const header = { 'Content-Type': 'application/json' }
+    if (accessToken) header['X-Access-Token'] = accessToken
     uni.request({
       url: `${API_BASE}/api${path}`,
       method,
       data: data || undefined,
-      header: { 'Content-Type': 'application/json' },
+      header,
       timeout: 15000,
       success: (res) => {
         if (res.statusCode >= 200 && res.statusCode < 300) {
           resolve(res.data)
         } else {
           const msg = (res.data && res.data.error) || `请求失败(${res.statusCode})`
+          if (res.statusCode === 401) {
+            setAccessToken('')
+          }
           showError(msg)
-          reject(new Error(msg))
+          const err = new Error(msg)
+          err.status = res.statusCode
+          reject(err)
         }
       },
       fail: () => {
         const msg = '无法连接服务器，请检查网络或服务状态'
         showError(msg)
-        reject(new Error(msg))
+        const err = new Error(msg)
+        err.status = 0
+        reject(err)
       }
     })
   })
+}
+
+/**
+ * 校验访问密码并保存凭证
+ */
+async function login(password) {
+  const res = await request('POST', '/login', { password })
+  if (!res || !res.ok) {
+    throw new Error('访问密码错误')
+  }
+  setAccessToken(password)
+  return await fetchState()
+}
+
+function promptForPassword() {
+  return new Promise((resolve, reject) => {
+    uni.showModal({
+      title: '访问验证',
+      content: '请输入服务器访问密码（首次部署见 docker logs 或 /app/data/access_token）',
+      editable: true,
+      placeholderText: '访问密码',
+      confirmText: '进入',
+      cancelText: '退出',
+      success: async (res) => {
+        if (!res.confirm) {
+          return reject(new Error('未通过访问验证'))
+        }
+        const pwd = (res.content || '').trim()
+        if (!pwd) {
+          showError('请输入访问密码')
+          try {
+            resolve(await promptForPassword())
+          } catch (e) {
+            reject(e)
+          }
+          return
+        }
+        try {
+          resolve(await login(pwd))
+        } catch (e) {
+          try {
+            resolve(await promptForPassword())
+          } catch (err) {
+            reject(err)
+          }
+        }
+      },
+      fail: reject
+    })
+  })
+}
+
+/**
+ * 确保已通过后端访问验证
+ */
+function ensureAuth() {
+  if (authPromise) return authPromise
+  authPromise = (async () => {
+    accessToken = getStoredToken()
+    if (accessToken) {
+      try {
+        await fetchState()
+        return true
+      } catch (e) {
+        if (!e || e.status !== 401) throw e
+        setAccessToken('')
+      }
+    }
+    await promptForPassword()
+    return true
+  })().finally(() => {
+    authPromise = null
+  })
+  return authPromise
 }
 
 /**
@@ -86,9 +195,11 @@ function fetchState() {
 }
 
 /**
- * 页面调用：若首次初始化请求尚未完成，先等待其结束再拉取状态，避免读到空数据
+ * 页面调用：确保鉴权与初始化完成后再拉取状态，避免读到空数据或 401
  */
 function loadState() {
+  if (authPromise) return authPromise.then(() => fetchState())
+  if (!accessToken) return ensureAuth().then(() => fetchState())
   return bootstrapPromise ? bootstrapPromise.then(() => fetchState()) : fetchState()
 }
 
@@ -612,7 +723,7 @@ async function importAllData(backupData) {
 /**
  * 由后端判断是否首次启动并初始化示例数据（全局只初始化一次，所有设备共享）
  */
-function initSampleData() {
+function bootstrapOnce() {
   if (bootstrapPromise) return bootstrapPromise
   bootstrapPromise = request('POST', '/bootstrap')
     .then(() => fetchState())
@@ -620,6 +731,63 @@ function initSampleData() {
       bootstrapPromise = null
     })
   return bootstrapPromise
+}
+
+async function initSampleData() {
+  await ensureAuth()
+  return await bootstrapOnce()
+}
+
+/**
+ * 首次切换到后端版本时，提示将旧版浏览器 localStorage 数据迁移到服务器
+ */
+function migrateLegacyLocalData() {
+  let oldProperties
+  let migratedFlag
+  try {
+    oldProperties = uni.getStorageSync('rent_properties')
+    migratedFlag = uni.getStorageSync(MIGRATED_STORAGE_KEY)
+  } catch (e) {
+    return Promise.resolve({ migrated: false })
+  }
+  if (migratedFlag || !Array.isArray(oldProperties) || oldProperties.length === 0) {
+    return Promise.resolve({ migrated: false })
+  }
+  return new Promise((resolve) => {
+    uni.showModal({
+      title: '迁移旧版本地数据',
+      content: `检测到旧版浏览器本地数据（${oldProperties.length} 条物业），是否导入到共享服务器？`,
+      confirmText: '迁移',
+      cancelText: '跳过',
+      success: async (res) => {
+        if (!res.confirm) {
+          try {
+            uni.setStorageSync(MIGRATED_STORAGE_KEY, true)
+          } catch (e) {}
+          return resolve({ migrated: false })
+        }
+        try {
+          const backup = {
+            version: '1.0',
+            app: 'property-rent-management',
+            data: {
+              properties: oldProperties,
+              rentRecords: uni.getStorageSync('rent_records') || [],
+              settings: uni.getStorageSync('rent_settings') || {},
+              tenantHistory: uni.getStorageSync('rent_tenant_history') || []
+            }
+          }
+          const result = await importAllData(backup)
+          uni.setStorageSync(MIGRATED_STORAGE_KEY, true)
+          showError(result.message)
+          resolve({ migrated: true, message: result.message })
+        } catch (e) {
+          resolve({ migrated: false })
+        }
+      },
+      fail: () => resolve({ migrated: false })
+    })
+  })
 }
 
 const storageApi = {
@@ -653,7 +821,11 @@ const storageApi = {
   deleteTenantHistory,
   exportAllData,
   importAllData,
-  initSampleData
+  initSampleData,
+  ensureAuth,
+  login,
+  setAccessToken,
+  migrateLegacyLocalData
 }
 
 export {
@@ -687,7 +859,11 @@ export {
   deleteTenantHistory,
   exportAllData,
   importAllData,
-  initSampleData
+  initSampleData,
+  ensureAuth,
+  login,
+  setAccessToken,
+  migrateLegacyLocalData
 }
 
 export default storageApi

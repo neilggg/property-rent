@@ -75,32 +75,42 @@ property-rent/
 - 前端 `utils/storage.js` 从 `/api/state` 加载共享快照，所有修改均通过 API 写入数据库
 - 首页的「数据备份 / 数据导入」作用于后端全局数据
 
+## 安全与访问控制
+- 所有 `/api/*` 接口（除 `/api/health`、`/api/login`）均要求访问密码，请求头 `X-Access-Token`，前端首次打开会弹窗输入并保存凭证
+- 可通过环境变量指定密码：`-e ACCESS_TOKEN=your-strong-password`；未指定时首次启动自动生成随机密码，输出在 `docker logs property-rent` 并保存到 `/app/data/access_token`
+- 容器以非 root 用户运行，SQLite 文件权限 0600，镜像内置健康检查
+- 敏感信息（租客手机号、身份证号）仅在鉴权后返回；建议仅在内网使用，公网部署请前置 HTTPS 反向代理并限制访问来源
+- 后端启用乐观锁（`updatedAt`），多设备同时修改同一条记录会提示刷新，避免静默覆盖
+
 ## Docker 部署（推荐，多设备共享）
-镜像包含 H5 静态页面和 Python 后端（无需额外安装数据库），SQLite 文件通过卷持久化：
+镜像包含 H5 静态页面和 Python 后端（无需额外安装数据库），容器监听 8080，SQLite 文件与访问密码通过卷持久化：
 
 ```bash
 docker build -t property-rent:1.0.0 .
 docker run -d --name property-rent \
-  -p 8080:80 \
+  -p 8080:8080 \
+  -e ACCESS_TOKEN="请替换为强密码" \
   -v property-rent-data:/app/data \
   --restart unless-stopped \
   property-rent:1.0.0
 ```
 
-浏览器访问 `http://服务器IP:8080`。备份数据库可直接拷贝卷内文件：
+浏览器访问 `http://服务器IP:8080`，输入上面设置的访问密码。备份数据库：
 ```bash
 docker cp property-rent:/app/data/property_rent.db ./property_rent.db
 ```
+
+旧版浏览器本地数据：客户端首次连接后端时会提示是否迁移到共享数据库，迁移后不再重复提示。
 
 ## 本地运行
 
 ### 方式一：直接运行后端（先构建前端）
 ```bash
 npm ci
-npm run build:h5          # 生成 dist/build/h5
-python server/app.py      # 默认监听 80，可通过 PORT 环境变量修改
+npm run build:h5                        # 生成 dist/build/h5
+python server/app.py                    # 默认监听 8080，可通过 PORT / ACCESS_TOKEN / DATA_DIR / STATIC_DIR 修改
 ```
-开发调试时可设置 `STATIC_DIR=dist/build/h5`、`DATA_DIR=./server/data` 和 `PORT=8080`。
+运行后端单元测试：`python -m unittest discover -s server -v`。
 移动端或其他域名访问时，可在构建前设置 `VITE_API_BASE=http://服务器IP:8080` 指定后端地址；默认使用同源 `/api`。
 
 ### 方式二：HBuilderX

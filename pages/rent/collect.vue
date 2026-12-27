@@ -448,6 +448,7 @@ export default {
 
       if (this.existingRecord) {
         record.id = this.existingRecord.id
+        record.updatedAt = this.existingRecord.updatedAt
       }
 
       return record

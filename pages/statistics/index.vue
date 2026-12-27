@@ -46,6 +46,28 @@
       </view>
     </view>
 
+    <!-- 月度收租柱状图 -->
+    <view class="card">
+      <view class="flex-between margin-bottom">
+        <text class="text-bold text-large">{{ currentYear }}年月度收租</text>
+        <text class="text-small text-gray">实收 / 未收</text>
+      </view>
+      <view v-if="maxMonthExpected > 0" class="chart">
+        <view v-for="item in monthlyChart" :key="item.month" class="chart-col">
+          <view class="chart-bar-wrap">
+            <view class="chart-bar-paid" :style="{ height: item.paidHeight + '%' }"></view>
+            <view class="chart-bar-unpaid" :style="{ height: item.unpaidHeight + '%' }"></view>
+          </view>
+          <text class="chart-label">{{ item.month }}月</text>
+        </view>
+      </view>
+      <view v-else class="empty-tip">暂无月度数据</view>
+      <view class="chart-legend">
+        <view class="legend-item"><view class="legend-dot legend-paid"></view><text>实收</text></view>
+        <view class="legend-item"><view class="legend-dot legend-unpaid"></view><text>未收</text></view>
+      </view>
+    </view>
+
     <!-- 各物业年度汇总表 -->
     <view class="card">
       <view class="flex-between margin-bottom">
@@ -145,6 +167,28 @@ export default {
     collectionRate() {
       if (this.yearTotalExpected === 0) return 0
       return Math.round((this.yearTotalCollected / this.yearTotalExpected) * 100)
+    },
+    monthlyChart() {
+      const items = []
+      let max = 0
+      for (let m = 1; m <= 12; m++) {
+        const s = storage.getSummaryByMonth(this.currentYear, m)
+        max = Math.max(max, s.totalExpected)
+        items.push({
+          month: m,
+          expected: s.totalExpected,
+          collected: s.totalCollected,
+          unpaid: s.totalUncollected
+        })
+      }
+      return items.map(item => ({
+        ...item,
+        paidHeight: max > 0 ? Math.round((item.collected / max) * 100) : 0,
+        unpaidHeight: max > 0 ? Math.round((item.unpaid / max) * 100) : 0
+      }))
+    },
+    maxMonthExpected() {
+      return Math.max(0, ...this.monthlyChart.map(item => item.expected))
     }
   },
   async onShow() {
@@ -320,4 +364,74 @@ export default {
   font-size: 24rpx;
   padding: 0 4rpx;
 }
+
+.chart {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  height: 260rpx;
+  gap: 8rpx;
+}
+
+.chart-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.chart-bar-wrap {
+  width: 70%;
+  height: 210rpx;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  border-radius: 8rpx 8rpx 0 0;
+  overflow: hidden;
+  background: #f5f6fa;
+}
+
+.chart-bar-paid {
+  width: 100%;
+  background: #19be6b;
+}
+
+.chart-bar-unpaid {
+  width: 100%;
+  background: #fa3534;
+}
+
+.chart-label {
+  font-size: 20rpx;
+  color: #909399;
+  margin-top: 8rpx;
+}
+
+.chart-legend {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  gap: 24rpx;
+  margin-top: 16rpx;
+}
+
+.legend-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8rpx;
+  font-size: 22rpx;
+  color: #909399;
+}
+
+.legend-dot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 4rpx;
+}
+
+.legend-paid { background: #19be6b; }
+.legend-unpaid { background: #fa3534; }
 </style>

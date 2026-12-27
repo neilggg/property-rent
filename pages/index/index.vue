@@ -131,6 +131,10 @@
         <text class="quick-action-icon">📥</text>
         <text class="quick-action-text">数据导入</text>
       </view>
+      <view class="quick-action-btn" @click="exportSummary">
+        <text class="quick-action-icon">📤</text>
+        <text class="quick-action-text">导出当月汇总</text>
+      </view>
     </view>
 
     <!-- 月份选择弹窗 -->

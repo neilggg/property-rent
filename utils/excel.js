@@ -24,6 +24,8 @@ function exportCSV(filename, headers, rows) {
       let val = row[h.key]
       if (val === null || val === undefined) val = ''
       val = String(val)
+      // 防止 CSV/Excel 公式注入（CWE-1236）
+      if (/^[=+\-@\t\r]/.test(val)) val = "'" + val
       // 包含逗号的内容用双引号包裹
       if (val.includes(',') || val.includes('"') || val.includes('\n')) {
         val = '"' + val.replace(/"/g, '""') + '"'
