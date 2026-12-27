@@ -6,6 +6,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
+# 本项目采用 HBuilderX 根目录结构（manifest.json 在根目录而非 src/），需显式指定输入目录
+ENV UNI_INPUT_DIR=/app
 COPY . .
 RUN npm run build:h5
 
