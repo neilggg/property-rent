@@ -1,119 +1,113 @@
 <template>
-  <view class="container">
-    <!-- 物业信息 -->
-    <view class="card">
-      <view class="flex-between margin-bottom">
-        <text class="text-bold text-large">{{ property.name }}</text>
-        <text class="text-small text-gray">{{ year }}年{{ month }}月</text>
-      </view>
-      <view class="info-row">
-        <text class="info-label">租客</text>
-        <text class="info-value">{{ property.tenantName || '未登记' }}</text>
-      </view>
-      <view class="info-row" v-if="existingRecord">
-        <text class="info-label">已收金额</text>
-        <text class="info-value text-success text-bold">{{ formatMoney(existingRecord.paidAmount) }} 元</text>
-      </view>
-    </view>
+  <wd-config-provider :theme="themeMode" :theme-vars="themeVars" custom-class="app-page">
+    <app-sidebar active="home" back />
+    <app-breadcrumb :items="[{ label: '首页', url: '/pages/index/index' }, { label: '收租登记' }]" />
+    <app-theme-button />
+    <view class="page-body">
+      <!-- 物业信息 -->
+      <wd-card custom-class="page-card">
+        <template #title>
+          <view class="card-head">
+            <text class="card-title">{{ property.name || '收租登记' }}</text>
+            <wd-tag type="primary" variant="light" size="small">{{ year }}年{{ month }}月</wd-tag>
+          </view>
+        </template>
+        <view class="info-grid">
+          <view class="info-item">
+            <text class="info-label">租客</text>
+            <text class="info-value">{{ property.tenantName || '未登记' }}</text>
+          </view>
+          <view class="info-item" v-if="existingRecord">
+            <text class="info-label">已收金额</text>
+            <text class="info-value success">{{ formatMoney(existingRecord.paidAmount) }} 元</text>
+          </view>
+        </view>
+      </wd-card>
 
-    <!-- 费用明细 -->
-    <view class="card">
-      <view class="text-bold text-large margin-bottom">费用明细</view>
+      <!-- 费用明细 -->
+      <wd-cell-group insert custom-class="form-group">
+        <view class="form-group-title">
+          <text>费用明细</text>
+        </view>
 
-      <!-- 基础租金 -->
-      <view class="form-item">
-        <text class="form-label">基础租金（元）<text class="required">*</text></text>
-        <input :value="form.baseRent" @input="onInput($event, 'baseRent')" class="form-input" type="digit" placeholder="请输入基础租金" />
-      </view>
+        <!-- 基础租金 -->
+        <wd-cell title="基础租金（元）" required>
+          <wd-input v-model="form.baseRent" type="digit" placeholder="请输入基础租金" :compact="true" custom-class="cell-input" />
+        </wd-cell>
 
-      <!-- 电费 -->
-      <view class="fee-section">
-        <view class="fee-title">
-          <text class="text-bold">电费</text>
-          <text class="text-small text-gray">用电 {{ formatMoney(calculatedFees.electricityUsage) }} 度</text>
+        <!-- 电费 -->
+        <view class="form-group-title">
+          <text>电费</text>
+          <text class="sub">用电 {{ formatMoney(calculatedFees.electricityUsage) }} 度</text>
         </view>
-        <view class="form-row">
-          <view class="form-item half">
-            <text class="form-label">上月电表数</text>
-            <input :value="form.electricityPrevReading" @input="onInput($event, 'electricityPrevReading')" class="form-input" type="digit" placeholder="如：1250" />
-          </view>
-          <view class="form-item half">
-            <text class="form-label">本月电表数</text>
-            <input :value="form.electricityCurrReading" @input="onInput($event, 'electricityCurrReading')" class="form-input" type="digit" placeholder="如：1380" />
-          </view>
-        </view>
-        <view class="form-row">
-          <view class="form-item half">
-            <text class="form-label">电费单价（元/度）</text>
-            <input :value="form.electricityRate" @input="onInput($event, 'electricityRate')" class="form-input" type="digit" placeholder="默认1.2" />
-          </view>
-          <view class="form-item half">
-            <text class="form-label">电费金额</text>
-            <view class="fee-display">
-              <text class="text-primary text-bold">{{ formatMoney(calculatedFees.electricityFee) }} 元</text>
-            </view>
-          </view>
-        </view>
-      </view>
+        <wd-cell title="上月电表数">
+          <wd-input v-model="form.electricityPrevReading" type="digit" placeholder="如：1250" :compact="true" custom-class="cell-input" />
+        </wd-cell>
+        <wd-cell title="本月电表数">
+          <wd-input v-model="form.electricityCurrReading" type="digit" placeholder="如：1380" :compact="true" custom-class="cell-input" />
+        </wd-cell>
+        <wd-cell title="电费单价（元/度）">
+          <wd-input v-model="form.electricityRate" type="digit" placeholder="默认1.2" :compact="true" custom-class="cell-input" />
+        </wd-cell>
+        <wd-cell title="电费金额">
+          <text class="fee-amount">{{ formatMoney(calculatedFees.electricityFee) }} 元</text>
+        </wd-cell>
 
-      <!-- 水费 -->
-      <view class="fee-section">
-        <view class="fee-title">
-          <text class="text-bold">水费</text>
-          <text class="text-small text-gray">用水 {{ formatMoney(calculatedFees.waterUsage) }} 吨</text>
+        <!-- 水费 -->
+        <view class="form-group-title">
+          <text>水费</text>
+          <text class="sub">用水 {{ formatMoney(calculatedFees.waterUsage) }} 吨</text>
         </view>
-        <view class="form-row">
-          <view class="form-item half">
-            <text class="form-label">上月水表数</text>
-            <input :value="form.waterPrevReading" @input="onInput($event, 'waterPrevReading')" class="form-input" type="digit" placeholder="如：320" />
-          </view>
-          <view class="form-item half">
-            <text class="form-label">本月水表数</text>
-            <input :value="form.waterCurrReading" @input="onInput($event, 'waterCurrReading')" class="form-input" type="digit" placeholder="如：335" />
-          </view>
-        </view>
-        <view class="form-row">
-          <view class="form-item half">
-            <text class="form-label">水费单价（元/吨）</text>
-            <input :value="form.waterRate" @input="onInput($event, 'waterRate')" class="form-input" type="digit" placeholder="默认3.67" />
-          </view>
-          <view class="form-item half">
-            <text class="form-label">水费金额</text>
-            <view class="fee-display">
-              <text class="text-primary text-bold">{{ formatMoney(calculatedFees.waterFee) }} 元</text>
-            </view>
-          </view>
-        </view>
-      </view>
+        <wd-cell title="上月水表数">
+          <wd-input v-model="form.waterPrevReading" type="digit" placeholder="如：320" :compact="true" custom-class="cell-input" />
+        </wd-cell>
+        <wd-cell title="本月水表数">
+          <wd-input v-model="form.waterCurrReading" type="digit" placeholder="如：335" :compact="true" custom-class="cell-input" />
+        </wd-cell>
+        <wd-cell title="水费单价（元/吨）">
+          <wd-input v-model="form.waterRate" type="digit" placeholder="默认3.67" :compact="true" custom-class="cell-input" />
+        </wd-cell>
+        <wd-cell title="水费金额">
+          <text class="fee-amount">{{ formatMoney(calculatedFees.waterFee) }} 元</text>
+        </wd-cell>
 
-      <!-- 其他费用（多项） -->
-      <view class="fee-section">
-        <view class="fee-title">
-          <text class="text-bold">其他费用</text>
-          <text class="text-small text-gray">合计 {{ formatMoney(calculatedFees.otherFee) }} 元</text>
+        <!-- 其他费用（多项） -->
+        <view class="form-group-title">
+          <text>其他费用</text>
+          <text class="sub">合计 {{ formatMoney(calculatedFees.otherFee) }} 元</text>
         </view>
-        <view v-for="(item, idx) in form.otherFeeItems" :key="idx" class="other-fee-item">
-          <view class="other-fee-row">
-            <view class="other-fee-name">
-              <text class="form-label">费用说明</text>
-              <input :value="item.name" @input="onOtherFeeItemInput($event, idx, 'name')" class="form-input" placeholder="如：物业费、网费" />
+        <view class="other-fee-list">
+          <view v-for="(item, idx) in form.otherFeeItems" :key="idx" class="other-fee-item">
+            <view class="other-fee-inputs">
+              <wd-input
+                v-model="item.name"
+                placeholder="费用名称，如物业费"
+                :compact="true"
+                custom-class="other-fee-input other-fee-name"
+              />
+              <wd-input
+                v-model="item.amount"
+                type="digit"
+                placeholder="金额"
+                :compact="true"
+                custom-class="other-fee-input other-fee-amount"
+              />
             </view>
-            <view class="other-fee-amount">
-              <text class="form-label">金额（元）</text>
-              <input :value="item.amount" @input="onOtherFeeItemInput($event, idx, 'amount')" class="form-input" type="digit" placeholder="0" />
-            </view>
-            <view class="del-fee-btn" @click="removeOtherFeeItem(idx)">
-              <text class="del-fee-text">删除</text>
-            </view>
+            <wd-button size="mini" type="danger" variant="soft" custom-class="fee-del-btn" @click="removeOtherFeeItem(idx)">
+              删除
+            </wd-button>
+          </view>
+          <view class="add-fee-wrap">
+            <wd-button type="primary" variant="dashed" block icon="plus" @click="addOtherFeeItem">添加费用项</wd-button>
           </view>
         </view>
-        <view class="add-fee-btn" @click="addOtherFeeItem">
-          <text>+ 添加费用项</text>
-        </view>
-      </view>
+      </wd-cell-group>
 
       <!-- 应收合计 -->
-      <view class="total-section">
+      <wd-card custom-class="page-card">
+        <template #title>
+          <text class="card-title">应收合计</text>
+        </template>
         <view class="total-row">
           <text class="total-label">基础租金</text>
           <text class="total-value">{{ formatMoney(calculatedFees.baseRent) }} 元</text>
@@ -136,97 +130,105 @@
           <text class="total-label">其他费用</text>
           <text class="total-value">{{ formatMoney(calculatedFees.otherFee) }} 元</text>
         </view>
-        <view class="total-divider"></view>
+        <wd-divider custom-class="total-divider" />
         <view class="total-row total-highlight">
-          <text class="total-label text-bold">应收合计</text>
-          <text class="total-value text-bold text-primary" style="font-size: 36rpx;">{{ formatMoney(calculatedFees.expectedAmount) }} 元</text>
+          <text class="total-label bold">应收合计</text>
+          <text class="total-amount">{{ formatMoney(calculatedFees.expectedAmount) }} 元</text>
         </view>
-      </view>
-    </view>
+      </wd-card>
 
-    <!-- 收款信息 -->
-    <view class="card">
-      <view class="text-bold text-large margin-bottom">收款登记</view>
-
-      <!-- 实收金额 -->
-      <view class="form-item">
-        <text class="form-label">实收金额（元）</text>
-        <input :value="form.paidAmount" @input="onInput($event, 'paidAmount')" class="form-input" type="digit" placeholder="输入实收金额，未收款可留空" />
-      </view>
-
-      <!-- 收款状态提示 -->
-      <view v-if="form.paidAmount" class="status-tip">
-        <view class="tag" :class="paidStatusClass">
-          {{ paidStatusText }}
+      <!-- 收款登记 -->
+      <wd-cell-group insert custom-class="form-group">
+        <view class="form-group-title">
+          <text>收款登记</text>
         </view>
-        <text v-if="diffAmount > 0" class="text-small text-danger" style="margin-left: 12rpx;">
-          还差 {{ formatMoney(diffAmount) }} 元
-        </text>
-        <text v-else class="text-small text-success" style="margin-left: 12rpx;">
-          已收齐 ✓
-        </text>
-      </view>
 
-      <!-- 实收日期 -->
-      <view class="form-item">
-        <text class="form-label">收款日期</text>
-        <picker mode="date" :value="form.paidDate" @change="onDateChange">
-          <view class="form-input picker-display">
-            <text :class="{ 'text-gray': !form.paidDate }">{{ form.paidDate || '请选择日期' }}</text>
+        <!-- 实收金额 -->
+        <wd-cell title="实收金额（元）">
+          <wd-input v-model="form.paidAmount" type="digit" placeholder="未收款可留空" :compact="true" custom-class="cell-input" />
+        </wd-cell>
+
+        <!-- 收款状态提示 -->
+        <wd-cell v-if="form.paidAmount" title="收款状态">
+          <view class="pay-status">
+            <wd-tag :type="paidStatusType" variant="light" size="small">{{ paidStatusText }}</wd-tag>
+            <text v-if="diffAmount > 0" class="diff-text danger">还差 {{ formatMoney(diffAmount) }} 元</text>
+            <text v-else class="diff-text success">已收齐 ✓</text>
           </view>
-        </picker>
-      </view>
+        </wd-cell>
 
-      <!-- 支付方式 -->
-      <view class="form-item">
-        <text class="form-label">支付方式</text>
-        <view class="type-selector">
-          <view
-            v-for="m in paymentMethods"
-            :key="m"
-            class="type-item"
-            :class="{ active: form.paymentMethod === m }"
-            @click="selectPaymentMethod(m)"
-          >
-            <text>{{ m }}</text>
-          </view>
+        <!-- 实收日期 -->
+        <wd-cell title="收款日期" :value="form.paidDate || '请选择日期'" is-link @click="openDatePicker" />
+
+        <!-- 支付方式 -->
+        <view class="form-block">
+          <text class="form-block-label">支付方式</text>
+          <wd-radio-group v-model="form.paymentMethod" type="button" custom-class="form-radio-group">
+            <wd-radio v-for="m in paymentMethods" :key="m" :value="m">{{ m }}</wd-radio>
+          </wd-radio-group>
         </view>
+
+        <!-- 备注 -->
+        <view class="form-block textarea-block">
+          <view class="form-block-label">备注</view>
+          <wd-textarea v-model="form.notes" placeholder="如：本月水费代收、延迟交租等" :compact="true" auto-height custom-class="cell-textarea" />
+        </view>
+      </wd-cell-group>
+
+      <!-- 操作按钮 -->
+      <view class="bottom-actions">
+        <wd-button type="primary" size="large" block round @click="saveRecord">保存费用数据</wd-button>
+        <wd-button type="success" size="large" block round icon="check-circle" @click="saveAndReceipt">确认收款并生成收据</wd-button>
+        <wd-button
+          v-if="existingRecord && existingRecord.paidAmount"
+          type="info"
+          variant="soft"
+          size="large"
+          block
+          round
+          icon="file"
+          @click="viewReceipt"
+        >
+          查看已有收据
+        </wd-button>
       </view>
-
-      <!-- 备注 -->
-      <view class="form-item">
-        <text class="form-label">备注</text>
-        <textarea :value="form.notes" @input="onInput($event, 'notes')" class="form-textarea" placeholder="如：本月水费代收、延迟交租等" />
-      </view>
     </view>
 
-    <!-- 操作按钮 -->
-    <view class="btn-primary save-btn" @click="saveRecord">
-      <text>保存费用数据</text>
-    </view>
+    <!-- 日期选择器 -->
+    <wd-datetime-picker
+      ref="paidDatePicker"
+      v-model="paidDateTs"
+      type="date"
+      title="收款日期"
+      @confirm="onDateConfirm"
+    />
 
-    <view class="btn-success collect-btn" @click="saveAndReceipt">
-      <text>确认收款并生成收据</text>
-    </view>
-
-    <view v-if="existingRecord && existingRecord.paidAmount" class="btn-view" @click="viewReceipt">
-      <text>查看已有收据</text>
-    </view>
-  </view>
+    <wd-toast />
+  </wd-config-provider>
 </template>
 
 <script>
 import storage from '../../utils/storage.js'
+import { themeVars, themeMode } from '../../utils/theme.js'
+import { useToast } from '@wot-ui/ui/components/wd-toast'
 
 export default {
+  setup() {
+    return {
+      toast: useToast(),
+      themeMode
+    }
+  },
   data() {
     const today = storage.formatDate(new Date())
     return {
+      themeVars,
       propertyId: '',
       year: new Date().getFullYear(),
       month: new Date().getMonth() + 1,
       property: {},
       existingRecord: null,
+      paidDateTs: new Date(today.replace(/-/g, '/')).getTime() || Date.now(),
       paymentMethods: ['微信转账', '支付宝', '银行转账', '现金', '其他'],
       form: {
         baseRent: '',
@@ -259,10 +261,10 @@ export default {
       if (this.diffAmount < -0.01) return '超额收款'
       return '已收齐'
     },
-    paidStatusClass() {
-      if (!this.form.paidAmount) return 'tag-danger'
-      if (this.diffAmount > 0.01) return 'tag-warning'
-      return 'tag-success'
+    paidStatusType() {
+      if (!this.form.paidAmount) return 'danger'
+      if (this.diffAmount > 0.01) return 'warning'
+      return 'success'
     }
   },
   async onLoad(options) {
@@ -372,22 +374,31 @@ export default {
     formatMoney(amount) {
       return storage.formatMoney(amount)
     },
-    onInput(e, field) {
-      let value = ''
-      if (e && e.detail && e.detail.value !== undefined) {
-        value = e.detail.value
-      } else if (e && e.target && e.target.value !== undefined) {
-        value = e.target.value
-      } else if (e && e.value !== undefined) {
-        value = e.value
+    formatDateValue(value) {
+      let d
+      if (value instanceof Date) {
+        d = value
+      } else if (typeof value === 'number') {
+        d = new Date(value)
+      } else if (typeof value === 'string' && value) {
+        d = new Date(value.replace(/-/g, '/'))
+      } else {
+        d = new Date()
       }
-      this.form[field] = value
+      if (isNaN(d.getTime())) d = new Date()
+      const pad = (n) => String(n).padStart(2, '0')
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
     },
-    selectPaymentMethod(m) {
-      this.form.paymentMethod = m
+    openDatePicker() {
+      const str = this.form.paidDate || storage.formatDate(new Date())
+      const t = new Date(String(str).replace(/-/g, '/')).getTime()
+      this.paidDateTs = isNaN(t) ? Date.now() : t
+      this.$nextTick(() => {
+        if (this.$refs.paidDatePicker) this.$refs.paidDatePicker.open()
+      })
     },
-    onDateChange(e) {
-      this.form.paidDate = e.detail.value
+    onDateConfirm(e) {
+      this.form.paidDate = this.formatDateValue(e.value)
     },
     addOtherFeeItem() {
       this.form.otherFeeItems.push({ name: '', amount: '' })
@@ -398,17 +409,6 @@ export default {
       } else {
         this.form.otherFeeItems.splice(idx, 1)
       }
-    },
-    onOtherFeeItemInput(e, idx, field) {
-      let value = ''
-      if (e && e.detail && e.detail.value !== undefined) {
-        value = e.detail.value
-      } else if (e && e.target && e.target.value !== undefined) {
-        value = e.target.value
-      } else if (e && e.value !== undefined) {
-        value = e.value
-      }
-      this.form.otherFeeItems[idx][field] = value
     },
     buildRecord(paidAmount) {
       const fees = this.calculatedFees
@@ -455,7 +455,7 @@ export default {
     },
     async saveRecord() {
       if (!this.form.baseRent || parseFloat(this.form.baseRent) < 0) {
-        uni.showToast({ title: '请输入基础租金', icon: 'none' })
+        this.toast.info('请输入基础租金')
         return
       }
       const paidAmount = this.existingRecord ? (parseFloat(this.existingRecord.paidAmount) || 0) : 0
@@ -463,7 +463,7 @@ export default {
       try {
         const saved = await storage.saveRentRecord(record)
         this.existingRecord = saved
-        uni.showToast({ title: '费用数据已保存', icon: 'success' })
+        this.toast.success('费用数据已保存')
         setTimeout(() => {
           uni.navigateBack()
         }, 1500)
@@ -476,7 +476,7 @@ export default {
       let paidAmount = parseFloat(this.form.paidAmount) || 0
 
       if (expected <= 0) {
-        uni.showToast({ title: '请先填写费用信息', icon: 'none' })
+        this.toast.info('请先填写费用信息')
         return
       }
 
@@ -490,12 +490,12 @@ export default {
       }
 
       if (paidAmount > 0) {
-        uni.showToast({ title: '收款成功', icon: 'success' })
+        this.toast.success('收款成功')
         setTimeout(() => {
           uni.redirectTo({ url: `/pages/rent/receipt?recordId=${saved.id}` })
         }, 1000)
       } else {
-        uni.showToast({ title: '费用数据已保存，未登记收款', icon: 'none' })
+        this.toast.info('费用数据已保存，未登记收款')
       }
     },
     viewReceipt() {
@@ -508,243 +508,141 @@ export default {
 </script>
 
 <style scoped>
-.info-row {
+.info-grid {
   display: flex;
   flex-direction: row;
-  padding: 10rpx 0;
+  flex-wrap: wrap;
+  gap: 12rpx 24rpx;
+}
+
+.info-item {
+  flex: 1;
+  min-width: 40%;
+  display: flex;
+  flex-direction: column;
 }
 
 .info-label {
-  width: 140rpx;
-  color: #909399;
-  font-size: 26rpx;
+  font-size: 22rpx;
+  color: var(--pr-text-3);
+  margin-bottom: 4rpx;
 }
 
 .info-value {
-  flex: 1;
-  font-size: 26rpx;
-  color: #333;
+  font-size: 28rpx;
+  font-weight: 500;
+  color: var(--pr-text);
 }
 
-.form-item {
-  margin-bottom: 28rpx;
+.info-value.success {
+  color: var(--pr-success);
+  font-weight: 700;
 }
 
-.form-row {
+.fee-amount {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--pr-primary);
+}
+
+.other-fee-list {
+  padding: 16rpx 32rpx 24rpx;
+  background: var(--pr-surface);
+}
+
+.other-fee-item {
   display: flex;
   flex-direction: row;
-  gap: 20rpx;
-}
-
-.form-item.half {
-  flex: 1;
-}
-
-.form-label {
-  display: block;
-  font-size: 26rpx;
-  color: #606266;
-  margin-bottom: 12rpx;
-}
-
-.required {
-  color: #fa3534;
-}
-
-.form-input {
-  width: 100%;
-  height: 84rpx;
-  line-height: 84rpx;
-  background: #f5f6fa;
-  border-radius: 10rpx;
-  padding: 0 24rpx;
-  font-size: 28rpx;
-  color: #333;
-  box-sizing: border-box;
-  border: 1px solid #dcdfe6;
-}
-
-.form-textarea {
-  width: 100%;
-  min-height: 160rpx;
-  background: #f5f6fa;
-  border-radius: 10rpx;
-  padding: 20rpx 24rpx;
-  font-size: 28rpx;
-  color: #333;
-  box-sizing: border-box;
-  border: 1px solid #dcdfe6;
-}
-
-.picker-display {
-  display: flex;
   align-items: center;
-  min-height: 40rpx;
-}
-
-.fee-display {
-  width: 100%;
-  height: 84rpx;
-  line-height: 84rpx;
-  background: #f0f7ff;
-  border-radius: 10rpx;
-  padding: 0 24rpx;
-  font-size: 28rpx;
-  box-sizing: border-box;
-  border: 1px solid #d0e0ff;
-  display: flex;
-  align-items: center;
-}
-
-.fee-section {
-  background: #fafbfc;
-  border-radius: 12rpx;
-  padding: 24rpx 20rpx;
-  margin-bottom: 24rpx;
-}
-
-.fee-title {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+  gap: 16rpx;
   margin-bottom: 16rpx;
-  padding-bottom: 12rpx;
-  border-bottom: 1rpx solid #ebeef5;
 }
 
-.total-section {
-  background: #f5f6fa;
+.other-fee-inputs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: row;
+  gap: 12rpx;
+}
+
+.other-fee-input.wd-input {
+  background: var(--pr-surface-2);
   border-radius: 12rpx;
-  padding: 24rpx;
+  padding: 14rpx 16rpx;
+}
+
+.other-fee-name {
+  flex: 1.4;
+}
+
+.other-fee-amount {
+  flex: 0.8;
+}
+
+.fee-del-btn {
+  flex-shrink: 0;
+}
+
+.add-fee-wrap {
   margin-top: 8rpx;
 }
 
 .total-row {
   display: flex;
-  justify-content: space-between;
+  flex-direction: row;
   align-items: center;
+  justify-content: space-between;
   padding: 8rpx 0;
-}
-
-.total-label {
   font-size: 26rpx;
-  color: #606266;
+  color: var(--pr-text-2);
 }
 
 .total-value {
-  font-size: 26rpx;
-  color: #333;
+  color: var(--pr-text);
 }
 
 .total-divider {
-  border-top: 1rpx solid #dcdfe6;
-  margin: 12rpx 0;
+  margin: 14rpx 0;
 }
 
-.total-highlight {
-  padding: 8rpx 0;
+.total-label.bold {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--pr-text);
 }
 
-.status-tip {
+.total-amount {
+  font-size: 38rpx;
+  font-weight: 700;
+  color: var(--pr-primary);
+}
+
+.pay-status {
   display: flex;
   flex-direction: row;
-  align-items: center;
-  margin-bottom: 20rpx;
-  padding: 12rpx 16rpx;
-  background: #f9fafc;
-  border-radius: 8rpx;
-}
-
-.type-selector {
-  display: flex;
   flex-wrap: wrap;
-  gap: 16rpx;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12rpx;
 }
 
-.type-item {
-  padding: 14rpx 28rpx;
-  background: #f5f6fa;
-  border-radius: 10rpx;
-  font-size: 26rpx;
-  color: #606266;
+.diff-text {
+  font-size: 24rpx;
 }
 
-.type-item.active {
-  background: #2979ff;
-  color: #fff;
-  font-weight: 600;
+.diff-text.danger {
+  color: var(--pr-danger);
 }
 
-.save-btn {
-  margin-top: 10rpx;
-  margin-bottom: 16rpx;
+.diff-text.success {
+  color: var(--pr-success);
 }
 
-.collect-btn {
-  margin-bottom: 16rpx;
-  text-align: center;
-  padding: 20rpx 0;
-  border-radius: 12rpx;
-  font-size: 30rpx;
-  background: #19be6b;
-  color: #fff;
-}
-
-.btn-view {
-  margin-bottom: 60rpx;
-  text-align: center;
-  padding: 20rpx 0;
-  border-radius: 12rpx;
-  font-size: 30rpx;
-  background: #f5f6fa;
-  color: #606266;
-}
-
-.other-fee-item {
-  margin-bottom: 16rpx;
-}
-
-.other-fee-row {
+.bottom-actions {
   display: flex;
-  flex-direction: row;
-  align-items: flex-end;
-  gap: 16rpx;
-}
-
-.other-fee-name {
-  flex: 2;
-}
-
-.other-fee-amount {
-  flex: 1;
-}
-
-.del-fee-btn {
-  padding: 0 20rpx;
-  height: 84rpx;
-  line-height: 84rpx;
-  background: #fef0f0;
-  border-radius: 10rpx;
-  border: 1px solid #fde2e2;
-  flex-shrink: 0;
-}
-
-.del-fee-text {
-  font-size: 26rpx;
-  color: #fa3534;
-}
-
-.add-fee-btn {
-  text-align: center;
-  padding: 20rpx 0;
-  background: #f0f7ff;
-  border-radius: 10rpx;
-  border: 2rpx dashed #2979ff;
-  margin-top: 8rpx;
-}
-
-.add-fee-btn text {
-  font-size: 28rpx;
-  color: #2979ff;
+  flex-direction: column;
+  gap: 20rpx;
+  padding: 8rpx 32rpx 60rpx;
 }
 </style>

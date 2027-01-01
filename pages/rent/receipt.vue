@@ -1,193 +1,258 @@
 <template>
-  <view class="container">
-    <!-- 收据预览 -->
-    <view class="receipt-wrapper">
-      <view class="receipt" id="receiptContent">
-        <!-- 收据头部 -->
-        <view class="receipt-header">
-          <text class="receipt-title">租金收据</text>
-          <text class="receipt-no">收据编号：{{ record.receiptNo }}</text>
-        </view>
+  <wd-config-provider :theme="themeMode" :theme-vars="themeVars" custom-class="app-page">
+    <app-sidebar active="home" back />
+    <app-breadcrumb :items="[{ label: '首页', url: '/pages/index/index' }, { label: '收据' }]" />
+    <app-theme-button />
+    <view class="page-body">
+      <!-- 收据预览 -->
+      <view class="receipt-wrapper">
+        <view class="receipt" id="receiptContent">
+          <!-- 收据头部 -->
+          <view class="receipt-header">
+            <text class="receipt-title">租金收据</text>
+            <text class="receipt-no">收据编号：{{ record.receiptNo }}</text>
+          </view>
 
-        <view class="receipt-line"></view>
+          <wd-divider dashed custom-class="receipt-line" />
 
-        <!-- 收据信息 -->
-        <view class="receipt-body">
-          <view class="receipt-row">
-            <text class="receipt-label">收款日期：</text>
-            <input v-if="isEditing" class="receipt-input" type="text" v-model="editData.paidDate" placeholder="如 2026-08-08" />
-            <text v-else class="receipt-value">{{ record.paidDate }}</text>
+          <!-- 收据信息 -->
+          <view class="receipt-body">
+            <view class="receipt-row">
+              <text class="receipt-label">收款日期：</text>
+              <wd-input
+                v-if="isEditing"
+                v-model="editData.paidDate"
+                placeholder="如 2026-08-08"
+                :compact="true"
+                custom-class="receipt-input"
+              />
+              <text v-else class="receipt-value">{{ record.paidDate }}</text>
+            </view>
+            <view class="receipt-row">
+              <text class="receipt-label">交租人：</text>
+              <wd-input
+                v-if="isEditing"
+                v-model="editData.tenantName"
+                placeholder="交租人姓名"
+                :compact="true"
+                custom-class="receipt-input"
+              />
+              <text v-else class="receipt-value">{{ displayTenantName }}</text>
+            </view>
+            <view class="receipt-row">
+              <text class="receipt-label">联系电话：</text>
+              <wd-input
+                v-if="isEditing"
+                v-model="editData.tenantPhone"
+                type="number"
+                placeholder="联系电话"
+                :compact="true"
+                custom-class="receipt-input"
+              />
+              <text v-else class="receipt-value">{{ displayTenantPhone }}</text>
+            </view>
+            <view class="receipt-row">
+              <text class="receipt-label">物业名称：</text>
+              <wd-input
+                v-if="isEditing"
+                v-model="editData.propertyName"
+                placeholder="物业名称"
+                :compact="true"
+                custom-class="receipt-input"
+              />
+              <text v-else class="receipt-value">{{ displayPropertyName }}</text>
+            </view>
+            <view class="receipt-row">
+              <text class="receipt-label">物业地址：</text>
+              <wd-input
+                v-if="isEditing"
+                v-model="editData.propertyAddress"
+                placeholder="物业地址"
+                :compact="true"
+                custom-class="receipt-input"
+              />
+              <text v-else class="receipt-value">{{ displayPropertyAddress }}</text>
+            </view>
+            <view class="receipt-row">
+              <text class="receipt-label">租金月份：</text>
+              <text class="receipt-value">{{ record.year }}年{{ record.month }}月</text>
+            </view>
           </view>
-          <view class="receipt-row">
-            <text class="receipt-label">交租人：</text>
-            <input v-if="isEditing" class="receipt-input" type="text" v-model="editData.tenantName" placeholder="交租人姓名" />
-            <text v-else class="receipt-value">{{ displayTenantName }}</text>
-          </view>
-          <view class="receipt-row">
-            <text class="receipt-label">联系电话：</text>
-            <input v-if="isEditing" class="receipt-input" type="text" v-model="editData.tenantPhone" placeholder="联系电话" />
-            <text v-else class="receipt-value">{{ displayTenantPhone }}</text>
-          </view>
-          <view class="receipt-row">
-            <text class="receipt-label">物业名称：</text>
-            <input v-if="isEditing" class="receipt-input" type="text" v-model="editData.propertyName" placeholder="物业名称" />
-            <text v-else class="receipt-value">{{ displayPropertyName }}</text>
-          </view>
-          <view class="receipt-row">
-            <text class="receipt-label">物业地址：</text>
-            <input v-if="isEditing" class="receipt-input" type="text" v-model="editData.propertyAddress" placeholder="物业地址" />
-            <text v-else class="receipt-value">{{ displayPropertyAddress }}</text>
-          </view>
-          <view class="receipt-row">
-            <text class="receipt-label">租金月份：</text>
-            <text class="receipt-value">{{ record.year }}年{{ record.month }}月</text>
-          </view>
-        </view>
 
-        <view class="receipt-line"></view>
+          <wd-divider dashed custom-class="receipt-line" />
 
-        <!-- 费用明细 -->
-        <view class="receipt-amount-section">
-          <view class="receipt-row" v-if="record.baseRent">
-            <text class="receipt-label">基础租金：</text>
-            <text class="receipt-value">¥ {{ formatMoney(record.baseRent) }} 元</text>
-          </view>
-          <view class="receipt-row" v-if="record.electricityFee">
-            <text class="receipt-label">电费：</text>
-            <text class="receipt-value">¥ {{ formatMoney(record.electricityFee) }} 元
-              <text class="text-extra-small text-gray">（{{ formatMoney(record.electricityUsage) }}度 × {{ formatMoney(record.electricityRate) }}元/度）</text>
-            </text>
-          </view>
-          <view class="receipt-row" v-if="record.waterFee">
-            <text class="receipt-label">水费：</text>
-            <text class="receipt-value">¥ {{ formatMoney(record.waterFee) }} 元
-              <text class="text-extra-small text-gray">（{{ formatMoney(record.waterUsage) }}吨 × {{ formatMoney(record.waterRate) }}元/吨）</text>
-            </text>
-          </view>
-          <view class="receipt-row" v-if="record.otherFeeItems && record.otherFeeItems.length > 0">
-            <view style="width: 100%;">
-              <view class="receipt-row" style="padding: 0 0 4rpx 0;">
-                <text class="receipt-label">其他费用明细：</text>
-                <text class="receipt-value">¥ {{ formatMoney(record.otherFee) }} 元</text>
+          <!-- 费用明细 -->
+          <view class="receipt-amount-section">
+            <view class="receipt-row" v-if="record.baseRent">
+              <text class="receipt-label">基础租金：</text>
+              <text class="receipt-value">¥ {{ formatMoney(record.baseRent) }} 元</text>
+            </view>
+            <view class="receipt-row" v-if="record.electricityFee">
+              <text class="receipt-label">电费：</text>
+              <text class="receipt-value">¥ {{ formatMoney(record.electricityFee) }} 元
+                <text class="receipt-sub">（{{ formatMoney(record.electricityUsage) }}度 × {{ formatMoney(record.electricityRate) }}元/度）</text>
+              </text>
+            </view>
+            <view class="receipt-row" v-if="record.waterFee">
+              <text class="receipt-label">水费：</text>
+              <text class="receipt-value">¥ {{ formatMoney(record.waterFee) }} 元
+                <text class="receipt-sub">（{{ formatMoney(record.waterUsage) }}吨 × {{ formatMoney(record.waterRate) }}元/吨）</text>
+              </text>
+            </view>
+            <view class="receipt-row" v-if="record.otherFeeItems && record.otherFeeItems.length > 0">
+              <view class="receipt-other-block">
+                <view class="receipt-row receipt-row-inner">
+                  <text class="receipt-label">其他费用明细：</text>
+                  <text class="receipt-value">¥ {{ formatMoney(record.otherFee) }} 元</text>
+                </view>
+                <view
+                  class="receipt-row receipt-row-sub"
+                  v-for="(item, idx) in record.otherFeeItems"
+                  :key="idx"
+                >
+                  <text class="receipt-label receipt-sub-label">{{ item.name || '未命名' }}</text>
+                  <text class="receipt-value">¥ {{ formatMoney(item.amount) }} 元</text>
+                </view>
               </view>
-              <view class="receipt-row" v-for="(item, idx) in record.otherFeeItems" :key="idx" style="padding: 2rpx 0; font-size: 24rpx;">
-                <text class="receipt-label" style="width: 200rpx; padding-left: 40rpx;">{{ item.name || '未命名' }}</text>
-                <text class="receipt-value">¥ {{ formatMoney(item.amount) }} 元</text>
+            </view>
+            <view class="receipt-row" v-else-if="record.otherFee">
+              <text class="receipt-label">其他费用：</text>
+              <text class="receipt-value">¥ {{ formatMoney(record.otherFee) }} 元</text>
+            </view>
+            <view class="receipt-row">
+              <text class="receipt-label">应收合计：</text>
+              <text class="receipt-value">¥ {{ formatMoney(record.expectedAmount) }} 元</text>
+            </view>
+            <view class="receipt-row receipt-amount-highlight">
+              <text class="receipt-label text-bold">实收金额：</text>
+              <wd-input
+                v-if="isEditing"
+                v-model="editData.paidAmount"
+                type="digit"
+                placeholder="实收金额"
+                :compact="true"
+                custom-class="receipt-input receipt-amount-input"
+              />
+              <text v-else class="receipt-value receipt-paid-value">
+                ¥ {{ formatMoney(record.paidAmount) }} 元
+              </text>
+            </view>
+            <view class="receipt-row">
+              <text class="receipt-label">大写金额：</text>
+              <text class="receipt-value">{{ amountInChinese }}</text>
+            </view>
+            <view class="receipt-row">
+              <text class="receipt-label">支付方式：</text>
+              <wd-input
+                v-if="isEditing"
+                v-model="editData.paymentMethod"
+                placeholder="如 微信/支付宝/现金"
+                :compact="true"
+                custom-class="receipt-input"
+              />
+              <text v-else class="receipt-value">{{ record.paymentMethod || '/' }}</text>
+            </view>
+            <view class="receipt-row">
+              <text class="receipt-label">备注：</text>
+              <wd-input
+                v-if="isEditing"
+                v-model="editData.notes"
+                placeholder="备注信息"
+                :compact="true"
+                custom-class="receipt-input"
+              />
+              <text v-else class="receipt-value">{{ record.notes || '/' }}</text>
+            </view>
+          </view>
+
+          <wd-divider dashed custom-class="receipt-line" />
+
+          <!-- 收据底部 -->
+          <view class="receipt-footer">
+            <view class="receipt-footer-item">
+              <text class="receipt-label">收款人（签字）：</text>
+              <view class="signature-area" @click="openSignature">
+                <image v-if="signatureData" :src="signatureData" class="signature-img" mode="aspectFit"></image>
+                <view v-else class="signature-placeholder">
+                  <wd-icon name="pen" size="18" color="var(--pr-text-3)" />
+                  <text class="signature-tip">点击此处手写签名</text>
+                </view>
               </view>
             </view>
           </view>
-          <view class="receipt-row" v-else-if="record.otherFee">
-            <text class="receipt-label">其他费用：</text>
-            <text class="receipt-value">¥ {{ formatMoney(record.otherFee) }} 元</text>
-          </view>
-          <view class="receipt-row">
-            <text class="receipt-label">应收合计：</text>
-            <text class="receipt-value">¥ {{ formatMoney(record.expectedAmount) }} 元</text>
-          </view>
-          <view class="receipt-row receipt-amount-highlight">
-            <text class="receipt-label text-bold">实收金额：</text>
-            <input v-if="isEditing" class="receipt-input receipt-amount-input" type="digit" v-model="editData.paidAmount" placeholder="实收金额" />
-            <text v-else class="receipt-value text-bold text-primary" style="font-size: 36rpx;">
-              ¥ {{ formatMoney(record.paidAmount) }} 元
-            </text>
-          </view>
-          <view class="receipt-row">
-            <text class="receipt-label">大写金额：</text>
-            <text class="receipt-value">{{ amountInChinese }}</text>
-          </view>
-          <view class="receipt-row">
-            <text class="receipt-label">支付方式：</text>
-            <input v-if="isEditing" class="receipt-input" type="text" v-model="editData.paymentMethod" placeholder="如 微信/支付宝/现金" />
-            <text v-else class="receipt-value">{{ record.paymentMethod || '/' }}</text>
-          </view>
-          <view class="receipt-row">
-            <text class="receipt-label">备注：</text>
-            <input v-if="isEditing" class="receipt-input" type="text" v-model="editData.notes" placeholder="备注信息" />
-            <text v-else class="receipt-value">{{ record.notes || '/' }}</text>
+
+          <view class="receipt-note">
+            <text>此收据一式两份，收款方与交租方各执一份</text>
           </view>
         </view>
+      </view>
 
-        <view class="receipt-line"></view>
-
-        <!-- 收据底部 -->
-        <view class="receipt-footer">
-          <view class="receipt-footer-item">
-            <text class="receipt-label">收款人（签字）：</text>
-            <view class="signature-area" @click="openSignature">
-              <image v-if="signatureData" :src="signatureData" class="signature-img" mode="aspectFit"></image>
-              <view v-else class="signature-placeholder">
-                <text class="text-extra-small text-gray">点击此处手写签名</text>
-              </view>
-            </view>
-          </view>
-        </view>
-
-        <view class="receipt-note">
-          <text class="text-extra-small text-gray">此收据一式两份，收款方与交租方各执一份</text>
-        </view>
+      <!-- 操作按钮 -->
+      <view v-if="!isEditing" class="actions-grid">
+        <wd-button type="warning" variant="soft" round icon="edit" @click="startEdit">编辑收据</wd-button>
+        <wd-button type="primary" round icon="printer" @click="printReceipt">打印</wd-button>
+        <wd-button type="success" round icon="save" @click="saveReceiptImage">保存图片</wd-button>
+        <wd-button type="info" variant="soft" round icon="share-alt" @click="shareReceipt">分享</wd-button>
+      </view>
+      <view v-else class="actions-row">
+        <wd-button type="info" variant="soft" round custom-class="edit-action-btn" @click="cancelEdit">取消</wd-button>
+        <wd-button type="primary" round icon="save" custom-class="edit-action-btn" @click="saveEdit">保存修改</wd-button>
       </view>
     </view>
 
-    <!-- 操作按钮 -->
-    <view class="actions">
-      <template v-if="!isEditing">
-        <view class="action-btn btn-edit" @click="startEdit">
-          <text>✏️ 编辑收据</text>
-        </view>
-        <view class="action-btn btn-print" @click="printReceipt">
-          <text>🖨️ 打印</text>
-        </view>
-        <view class="action-btn btn-save" @click="saveReceiptImage">
-          <text>💾 保存图片</text>
-        </view>
-        <view class="action-btn btn-share" @click="shareReceipt">
-          <text>📤 分享</text>
-        </view>
-      </template>
-      <template v-else>
-        <view class="action-btn btn-save" @click="saveEdit">
-          <text>💾 保存修改</text>
-        </view>
-        <view class="action-btn btn-cancel" @click="cancelEdit">
-          <text>取消</text>
-        </view>
-      </template>
-    </view>
-
     <!-- 签名弹窗 -->
-    <view class="signature-modal" v-if="showSignature">
+    <wd-popup
+      v-model="showSignature"
+      round
+      :z-index="100"
+      :close-on-click-modal="false"
+      custom-class="signature-popup"
+      @after-enter="initSignatureCanvas"
+    >
       <view class="signature-modal-content">
         <view class="signature-modal-header">
           <text class="signature-modal-title">手写签名</text>
+          <text class="signature-modal-sub">请在下方空白区域手写签名</text>
         </view>
         <view class="signature-canvas-wrapper">
           <view id="sigCanvasContainer" class="sig-canvas-container"></view>
           <view v-if="!hasSigned" class="canvas-hint">
-            <text class="text-gray">请在此区域签名</text>
+            <text class="signature-tip">请在此区域签名</text>
           </view>
         </view>
         <view class="signature-modal-actions">
-          <view class="action-btn btn-cancel" @click="clearSignatureCanvas">
-            <text>清除</text>
-          </view>
-          <view class="action-btn btn-cancel" @click="closeSignature">
-            <text>取消</text>
-          </view>
-          <view class="action-btn btn-save" @click="confirmSignature">
-            <text>确认</text>
-          </view>
+          <wd-button type="info" variant="soft" size="small" round custom-class="sig-btn" @click="clearSignatureCanvas">
+            清除
+          </wd-button>
+          <wd-button type="info" variant="soft" size="small" round custom-class="sig-btn" @click="closeSignature">
+            取消
+          </wd-button>
+          <wd-button type="primary" size="small" round custom-class="sig-btn" @click="confirmSignature">
+            确认
+          </wd-button>
         </view>
       </view>
-    </view>
-  </view>
+    </wd-popup>
+
+    <wd-toast />
+  </wd-config-provider>
 </template>
 
 <script>
 import storage from '../../utils/storage.js'
+import { themeVars, themeMode } from '../../utils/theme.js'
+import { useToast } from '@wot-ui/ui/components/wd-toast'
 
 export default {
+  setup() {
+    return {
+      toast: useToast(),
+      themeMode
+    }
+  },
   data() {
     return {
+      themeVars,
       recordId: '',
       record: {},
       property: {},
@@ -277,7 +342,7 @@ export default {
       try {
         this.record = await storage.saveRentRecord(updated)
         this.isEditing = false
-        uni.showToast({ title: '修改成功', icon: 'success' })
+        this.toast.success('修改成功')
       } catch (e) {
         console.error('修改收据失败', e)
       }
@@ -286,23 +351,33 @@ export default {
       return storage.formatMoney(amount)
     },
     openSignature() {
+      this.resetSignatureState()
       this.showSignature = true
-      this.hasSigned = false
-      this.$nextTick(() => {
-        this.initSignatureCanvas()
-      })
     },
     closeSignature() {
       this.showSignature = false
+      this.resetSignatureState()
+    },
+    resetSignatureState() {
       this.hasSigned = false
+      this.isDrawing = false
       this.lastPoint = null
       this.canvasCtx = null
       this.sigCanvas = null
     },
-    initSignatureCanvas() {
+    initSignatureCanvas(retry) {
+      const attempt = typeof retry === 'number' ? retry : 0
       const container = document.getElementById('sigCanvasContainer')
-      if (!container) return
+      if (!container) {
+        if (attempt < 10) setTimeout(() => this.initSignatureCanvas(attempt + 1), 60)
+        return
+      }
       const rect = container.getBoundingClientRect()
+      // 弹窗缩放动画未结束时尺寸偏小，等待布局稳定后再初始化画布
+      if ((rect.width < 80 || rect.height < 60) && attempt < 10) {
+        setTimeout(() => this.initSignatureCanvas(attempt + 1), 60)
+        return
+      }
       const w = rect.width || 300
       const h = rect.height || 200
       const canvas = document.createElement('canvas')
@@ -367,12 +442,17 @@ export default {
         this.saveSignatureToRecord('')
       }
       this.showSignature = false
+      this.resetSignatureState()
     },
     async saveSignatureToRecord(sigData) {
       const updated = { ...this.record, signature: sigData || '' }
       try {
         this.record = await storage.saveRentRecord(updated)
-        uni.showToast({ title: sigData ? '签名已保存' : '已确认为无签名', icon: sigData ? 'success' : 'none' })
+        if (sigData) {
+          this.toast.success('签名已保存')
+        } else {
+          this.toast.info('已确认为无签名')
+        }
       } catch (e) {
         console.error('保存签名失败', e)
       }
@@ -458,7 +538,7 @@ export default {
       // #endif
 
       // #ifdef MP-WEIXIN
-      uni.showToast({ title: '小程序暂不支持直接打印，请保存图片后打印', icon: 'none', duration: 3000 })
+      this.toast.info('小程序暂不支持直接打印，请保存图片后打印')
       // #endif
     },
     printH5() {
@@ -491,7 +571,7 @@ export default {
 
       const printWindow = window.open('', '_blank')
       if (!printWindow) {
-        uni.showToast({ title: '请允许弹出窗口后重试', icon: 'none' })
+        this.toast.info('请允许弹出窗口后重试')
         return
       }
       printWindow.document.write(`
@@ -509,8 +589,8 @@ export default {
             .receipt-row { display: flex; padding: 8px 0; font-size: 15px; }
             .receipt-label { width: 130px; color: #666; flex-shrink: 0; }
             .receipt-value { flex: 1; color: #333; }
-            .receipt-amount-highlight { margin: 12px 0; padding: 12px; background: #f0f7ff; border-radius: 4px; }
-            .receipt-amount-highlight .receipt-value { font-size: 20px; font-weight: 700; color: #2979ff; }
+            .receipt-amount-highlight { margin: 12px 0; padding: 12px; background: #EEF4FF; border-radius: 4px; }
+            .receipt-amount-highlight .receipt-value { font-size: 20px; font-weight: 700; color: #2F6BFF; }
             .receipt-footer { margin-top: 40px; }
             .receipt-footer-item { font-size: 15px; color: #666; display: flex; align-items: center; flex-wrap: wrap; }
             .receipt-note { text-align: center; margin-top: 24px; font-size: 12px; color: #999; border-top: 1px dashed #eee; padding-top: 16px; }
@@ -572,9 +652,9 @@ export default {
             wv.loadData(htmlContent)
             setTimeout(() => {
               plus.print.print(wv, (e) => {
-                uni.showToast({ title: '打印成功', icon: 'success' })
+                this.toast.success('打印成功')
               }, (e) => {
-                uni.showToast({ title: '打印失败', icon: 'none' })
+                this.toast.info('打印失败')
               })
             }, 500)
             // #endif
@@ -640,14 +720,15 @@ export default {
     },
     saveReceiptImage() {
       // #ifdef H5
-      uni.showToast({ title: '请使用打印功能中的"另存为PDF"', icon: 'none', duration: 3000 })
+      this.toast.info('请使用打印功能中的"另存为PDF"')
       // #endif
 
       // #ifndef H5
-      uni.showToast({ title: '正在生成图片...', icon: 'loading' })
+      this.toast.loading('正在生成图片...')
       // 使用 canvas 生成图片（简化版）
       setTimeout(() => {
-        uni.showToast({ title: '图片已保存到相册', icon: 'success' })
+        this.toast.close()
+        this.toast.success('图片已保存到相册')
       }, 1500)
       // #endif
     },
@@ -658,11 +739,11 @@ export default {
         scene: 'WXSceneSession',
         type: 1,
         summary: `租金收据 - ${this.property.name} - ${this.record.year}年${this.record.month}月`,
-        success() {
-          uni.showToast({ title: '分享成功', icon: 'success' })
+        success: () => {
+          this.toast.success('分享成功')
         },
-        fail() {
-          uni.showToast({ title: '分享取消', icon: 'none' })
+        fail: () => {
+          this.toast.info('分享取消')
         }
       })
       // #endif
@@ -670,8 +751,8 @@ export default {
       // #ifndef APP-PLUS
       uni.setClipboardData({
         data: `租金收据\n物业：${this.displayPropertyName}\n${this.record.year}年${this.record.month}月\n实收：¥${this.formatMoney(this.record.paidAmount)}元\n收据编号：${this.record.receiptNo}`,
-        success() {
-          uni.showToast({ title: '收据信息已复制', icon: 'success' })
+        success: () => {
+          this.toast.success('收据信息已复制')
         }
       })
       // #endif
@@ -682,87 +763,173 @@ export default {
 
 <style scoped>
 .receipt-wrapper {
-  padding: 20rpx 0;
+  padding: 8rpx 32rpx 28rpx;
 }
 
 .receipt {
-  background: #fff;
-  border: 2rpx solid #333;
-  border-radius: 8rpx;
-  padding: 40rpx 30rpx;
+  /* 收据预览始终采用浅色“纸张”配色，深色模式下也保持白底深色文字 */
+  --pr-primary: #2F6BFF;
+  --pr-primary-soft: #EEF4FF;
+  --pr-text: #1F2329;
+  --pr-text-2: #5A6475;
+  --pr-text-3: #8A94A6;
+  --pr-border: #EDF0F5;
+  --pr-border-strong: #DCE2EC;
+  --pr-surface: #FFFFFF;
+  --pr-surface-2: #F7F9FC;
+  --pr-surface-3: #FAFBFD;
+  --wot-text-main: #1F2329;
+  --wot-text-secondary: #5A6475;
+  --wot-text-auxiliary: #8A94A6;
+  --wot-text-placeholder: #A0A8B8;
+  --wot-icon-secondary: #5A6475;
+  --wot-border-main: #DCE2EC;
+  --wot-divider-main: #E2E7F0;
+  --wot-divider-light: #EDF0F5;
+  --wot-filled-oppo: #FFFFFF;
+  --wot-input-bg: #FFFFFF;
+  --wot-cell-bg: #FFFFFF;
+  --wot-feedback-hover: #F4F7FC;
+  background: #ffffff;
+  border: 2rpx solid #E2E7F0;
+  border-radius: 24rpx;
+  padding: 40rpx 32rpx;
+  box-shadow: 0 8rpx 28rpx rgba(31, 35, 41, 0.05);
   position: relative;
 }
 
 .receipt-header {
   text-align: center;
-  margin-bottom: 20rpx;
+  margin-bottom: 12rpx;
 }
 
 .receipt-title {
-  font-size: 40rpx;
-  font-weight: 700;
   display: block;
+  font-size: 42rpx;
+  font-weight: 700;
+  color: var(--pr-text);
+  letter-spacing: 10rpx;
   margin-bottom: 10rpx;
-  letter-spacing: 8rpx;
 }
 
 .receipt-no {
   font-size: 22rpx;
-  color: #909399;
+  color: var(--pr-text-3);
 }
 
 .receipt-line {
-  border-top: 1rpx dashed #ccc;
-  margin: 24rpx 0;
+  margin: 16rpx 0;
 }
 
-.receipt-body, .receipt-amount-section {
-  padding: 10rpx 0;
+.receipt-body,
+.receipt-amount-section {
+  padding: 8rpx 0;
 }
 
 .receipt-row {
   display: flex;
   flex-direction: row;
+  align-items: flex-start;
   padding: 10rpx 0;
   font-size: 28rpx;
 }
 
+.receipt-row-inner {
+  padding: 0 0 4rpx;
+}
+
+.receipt-row-sub {
+  padding: 4rpx 0;
+  font-size: 24rpx;
+}
+
+.receipt-other-block {
+  width: 100%;
+}
+
 .receipt-label {
-  color: #606266;
   width: 200rpx;
   flex-shrink: 0;
+  color: var(--pr-text-2);
+}
+
+.receipt-sub-label {
+  width: 240rpx;
+  padding-left: 32rpx;
+  box-sizing: border-box;
 }
 
 .receipt-value {
   flex: 1;
-  color: #333;
+  min-width: 0;
+  color: var(--pr-text);
+  word-break: break-all;
+}
+
+.receipt-sub {
+  font-size: 22rpx;
+  color: var(--pr-text-3);
 }
 
 .receipt-amount-highlight {
+  align-items: center;
   margin: 16rpx 0;
-  padding: 16rpx;
-  background: #f0f7ff;
-  border-radius: 8rpx;
+  padding: 18rpx 20rpx;
+  background: var(--pr-primary-soft);
+  border-radius: 16rpx;
+}
+
+.receipt-paid-value {
+  font-size: 38rpx;
+  font-weight: 700;
+  color: var(--pr-primary);
+}
+
+.receipt-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10rpx 16rpx;
+  background: #F7F9FC;
+  border-radius: 12rpx;
+}
+
+.receipt-input :deep(.wd-input__inner) {
+  font-size: 28rpx;
+  color: var(--pr-text);
+}
+
+.receipt-amount-input :deep(.wd-input__inner) {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--pr-primary);
 }
 
 .receipt-footer {
-  margin-top: 50rpx;
-  padding: 0 20rpx;
+  margin-top: 24rpx;
 }
 
 .receipt-footer-item {
+  display: flex;
+  flex-direction: column;
   font-size: 26rpx;
-  color: #606266;
+  color: var(--pr-text-2);
+}
+
+.receipt-footer-item .receipt-label {
+  width: auto;
 }
 
 .signature-area {
-  width: 800rpx;
-  height: 400rpx;
-  margin-top: 8rpx;
-  border-bottom: 1rpx solid #333;
+  width: 100%;
+  height: 300rpx;
+  margin-top: 12rpx;
+  background: #FAFBFD;
+  border: 2rpx dashed #D5DCE8;
+  border-radius: 16rpx;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 
 .signature-img {
@@ -772,114 +939,78 @@ export default {
 
 .signature-placeholder {
   display: flex;
+  flex-direction: row;
   align-items: center;
-  justify-content: center;
+  gap: 10rpx;
+}
+
+.signature-tip {
+  font-size: 24rpx;
+  color: var(--pr-text-3);
 }
 
 .receipt-note {
   text-align: center;
-  margin-top: 30rpx;
+  margin-top: 28rpx;
   padding-top: 20rpx;
-  border-top: 1rpx dashed #eee;
+  border-top: 1rpx dashed #E5E9F0;
+  font-size: 22rpx;
+  color: var(--pr-text-3);
 }
 
-.actions {
+.actions-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20rpx;
+  padding: 8rpx 32rpx 60rpx;
+}
+
+.actions-row {
   display: flex;
   flex-direction: row;
   gap: 20rpx;
-  margin-top: 30rpx;
-  margin-bottom: 60rpx;
+  padding: 8rpx 32rpx 60rpx;
 }
 
-.action-btn {
+.edit-action-btn {
   flex: 1;
-  text-align: center;
-  padding: 24rpx 0;
-  border-radius: 12rpx;
-  font-size: 28rpx;
-}
-
-.btn-print {
-  background: #2979ff;
-  color: #fff;
-}
-
-.btn-save {
-  background: #19be6b;
-  color: #fff;
-}
-
-.btn-share {
-  background: #f5f6fa;
-  color: #606266;
-}
-
-.btn-edit {
-  background: #ff9800;
-  color: #fff;
-}
-
-.btn-cancel {
-  background: #f5f6fa;
-  color: #909399;
-}
-
-.receipt-input {
-  flex: 1;
-  font-size: 28rpx;
-  color: #333;
-  border: 1rpx solid #c0c4cc;
-  border-radius: 6rpx;
-  padding: 6rpx 12rpx;
-  background: #fff;
-}
-
-.receipt-amount-input {
-  font-size: 36rpx;
-  font-weight: 700;
-  color: #2979ff;
-  border-color: #2979ff;
 }
 
 /* 签名弹窗 */
-.signature-modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 9999;
-}
-
 .signature-modal-content {
-  background: #fff;
-  border-radius: 16rpx;
-  width: 90%;
-  padding: 30rpx;
+  width: 86vw;
+  max-width: 640rpx;
+  padding: 36rpx 32rpx 32rpx;
+  box-sizing: border-box;
 }
 
 .signature-modal-header {
-  text-align: center;
-  margin-bottom: 20rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 24rpx;
 }
 
 .signature-modal-title {
-  font-size: 32rpx;
+  font-size: 34rpx;
   font-weight: 700;
-  color: #333;
+  color: var(--pr-text);
+}
+
+.signature-modal-sub {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: var(--pr-text-3);
 }
 
 .signature-canvas-wrapper {
   position: relative;
   width: 100%;
-  height: 400rpx;
-  background: #fafafa;
-  border: 2rpx dashed #c0c4cc;
-  border-radius: 8rpx;
+  height: 380rpx;
+  --pr-text-3: #8A94A6;
+  background: #FAFBFD;
+  border: 2rpx dashed #D5DCE8;
+  border-radius: 16rpx;
   overflow: hidden;
 }
 
@@ -901,6 +1032,10 @@ export default {
   display: flex;
   flex-direction: row;
   gap: 20rpx;
-  margin-top: 24rpx;
+  margin-top: 28rpx;
+}
+
+.sig-btn {
+  flex: 1;
 }
 </style>

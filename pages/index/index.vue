@@ -1,177 +1,209 @@
 <template>
-  <view class="container">
-    <!-- 月份选择器 -->
-    <view class="month-selector card">
-      <view class="flex-between">
-        <view class="flex-row" @click="prevMonth">
-          <text class="arrow-btn">◀</text>
+  <wd-config-provider :theme="themeMode" :theme-vars="themeVars" custom-class="app-page">
+    <app-sidebar active="home" />
+    <app-breadcrumb :items="[{ label: '首页' }]" />
+    <app-theme-button />
+    <view class="page-body">
+      <!-- 月份切换 -->
+      <view class="month-bar">
+        <view class="month-nav" @click="prevMonth">
+          <wd-icon name="arrow-left" size="16" color="var(--pr-primary)" />
         </view>
-        <view class="flex-col" style="align-items: center;" @click="showMonthPicker = true">
-          <text class="text-large text-bold">{{ currentYear }}年{{ currentMonth }}月</text>
-          <text class="text-small text-gray margin-top">点击查看月度汇总</text>
+        <view class="month-center" @click="openMonthPicker">
+          <text class="month-title">{{ currentYear }}年{{ currentMonth }}月</text>
+          <text class="month-sub">点击切换月份</text>
         </view>
-        <view class="flex-row" @click="nextMonth">
-          <text class="arrow-btn">▶</text>
+        <view class="month-nav" @click="nextMonth">
+          <wd-icon name="arrow-right" size="16" color="var(--pr-primary)" />
         </view>
       </view>
-    </view>
 
-    <!-- 无数据提示 -->
-    <view v-if="!hasData" class="card no-data-card">
-      <text class="no-data-icon">📭</text>
-      <text class="no-data-text">{{ currentYear }}年{{ currentMonth }}月暂无收租数据</text>
-      <text class="no-data-hint">该月份没有在租物业或收租记录</text>
-    </view>
+      <!-- 无数据提示 -->
+      <wd-card v-if="!hasData" custom-class="page-card">
+        <wd-empty
+          icon="empty"
+          :icon-size="64"
+          :tip="currentYear + '年' + currentMonth + '月暂无收租数据'"
+        >
+          <template #bottom>
+            <text class="empty-hint">该月份没有在租物业或收租记录</text>
+          </template>
+        </wd-empty>
+      </wd-card>
 
-    <!-- 汇总卡片 -->
-    <view v-if="hasData" class="summary-cards">
-      <view class="summary-card bg-primary">
-        <text class="summary-label">应收总额</text>
-        <text class="summary-value">{{ formatMoney(summary.totalExpected) }}</text>
-        <text class="summary-unit">元</text>
+      <!-- 汇总卡片 -->
+      <view v-if="hasData" class="summary-cards">
+        <view class="summary-card summary-primary">
+          <text class="summary-label">应收总额</text>
+          <text class="summary-value">{{ formatMoney(summary.totalExpected) }}</text>
+          <text class="summary-unit">元</text>
+        </view>
+        <view class="summary-card summary-success">
+          <text class="summary-label">已收总额</text>
+          <text class="summary-value">{{ formatMoney(summary.totalCollected) }}</text>
+          <text class="summary-unit">元</text>
+        </view>
+        <view class="summary-card summary-danger">
+          <text class="summary-label">未收总额</text>
+          <text class="summary-value">{{ formatMoney(summary.totalUncollected) }}</text>
+          <text class="summary-unit">元</text>
+        </view>
       </view>
-      <view class="summary-card bg-success">
-        <text class="summary-label">已收总额</text>
-        <text class="summary-value">{{ formatMoney(summary.totalCollected) }}</text>
-        <text class="summary-unit">元</text>
-      </view>
-      <view class="summary-card bg-danger">
-        <text class="summary-label">未收总额</text>
-        <text class="summary-value">{{ formatMoney(summary.totalUncollected) }}</text>
-        <text class="summary-unit">元</text>
-      </view>
-    </view>
 
-    <!-- 收租进度 -->
-    <view v-if="hasData" class="card">
-      <view class="flex-between margin-bottom">
-        <text class="text-bold text-large">收租进度</text>
-        <text class="text-gray text-small">{{ summary.collectedCount }}/{{ summary.totalProperties }} 已收</text>
-      </view>
-      <view class="progress-bar">
-        <view class="progress-bar-bg">
-          <view class="progress-bar-fill" :style="{ width: progressPercent + '%' }"></view>
-        </view>
-      </view>
-      <view class="flex-between margin-top">
-        <view class="flex-row">
-          <view class="dot dot-success"></view>
-          <text class="text-small">已收 {{ summary.collectedCount }}</text>
-        </view>
-        <view class="flex-row">
-          <view class="dot dot-warning"></view>
-          <text class="text-small">部分 {{ summary.partialCount }}</text>
-        </view>
-        <view class="flex-row">
-          <view class="dot dot-danger"></view>
-          <text class="text-small">未收 {{ summary.uncollectedCount }}</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- 未收租清单 -->
-    <view v-if="hasData && summary.details.length > 0" class="card">
-      <view v-if="uncollectedList.length > 0" class="uncollected-header" @click="uncollectedExpanded = !uncollectedExpanded">
-        <view class="flex-row" style="align-items: center;">
-          <text class="text-bold text-large">未收租清单</text>
-          <view class="tag tag-danger" style="margin-left: 12rpx;">{{ uncollectedList.length }}</view>
-        </view>
-        <text class="toggle-text">{{ uncollectedExpanded ? '收起' : '展开' }} {{ uncollectedExpanded ? '▲' : '▼' }}</text>
-      </view>
-      <view v-if="uncollectedList.length > 0 && uncollectedExpanded" class="uncollected-list">
-        <view v-for="group in uncollectedGroups" :key="group.type" class="type-group">
-          <view class="type-group-header" @click="toggleType(group.type)">
-            <view class="flex-row" style="align-items: center;">
-              <text class="type-group-arrow">{{ collapsedTypes[group.type] ? '▶' : '▼' }}</text>
-              <text class="type-group-name">{{ group.type }}</text>
-              <view class="tag tag-danger" style="margin-left: 12rpx;">{{ group.items.length }}</view>
-            </view>
-            <text class="type-group-amount">{{ formatMoney(group.totalAmount) }}元</text>
+      <!-- 收租进度 -->
+      <wd-card v-if="hasData" custom-class="page-card">
+        <template #title>
+          <view class="card-head">
+            <text class="card-title">收租进度</text>
+            <text class="card-sub">{{ summary.collectedCount }}/{{ summary.totalProperties }} 已收</text>
           </view>
-          <view v-if="!collapsedTypes[group.type]" class="type-group-body">
-            <view v-for="item in group.items" :key="item.propertyId" class="uncollected-item" @click="goToCollect(item.propertyId)">
-              <view class="flex-between">
-                <view class="flex-col" style="flex: 1;">
-                  <text class="text-bold">{{ item.propertyName }}</text>
-                  <text class="text-small text-gray margin-top">{{ item.tenantName }} · {{ item.address }}</text>
-                </view>
-                <view class="flex-col" style="align-items: flex-end;">
-                  <text class="text-bold text-danger">{{ formatMoney(item.expectedAmount) }}元</text>
-                  <text v-if="item.status === 'partial'" class="text-extra-small text-gray">已收 {{ formatMoney(item.paidAmount) }}元</text>
-                </view>
-              </view>
-              <view class="collect-btn" @click.stop="goToCollect(item.propertyId)">
-                <text>去收租</text>
-              </view>
+        </template>
+        <wd-progress :percentage="progressPercent" :color="brandColor" />
+        <view class="progress-legend">
+          <wd-tag type="success" variant="light" size="small">已收 {{ summary.collectedCount }}</wd-tag>
+          <wd-tag type="warning" variant="light" size="small">部分 {{ summary.partialCount }}</wd-tag>
+          <wd-tag type="danger" variant="light" size="small">未收 {{ summary.uncollectedCount }}</wd-tag>
+        </view>
+      </wd-card>
+
+      <!-- 未收租清单 -->
+      <wd-card v-if="hasData && summary.details.length > 0" custom-class="page-card">
+        <template #title>
+          <view class="card-head">
+            <view class="card-head-left">
+              <text class="card-title">未收租清单</text>
+              <wd-tag v-if="uncollectedList.length > 0" type="danger" size="small" custom-class="head-tag">
+                {{ uncollectedList.length }}
+              </wd-tag>
+            </view>
+            <view
+              v-if="uncollectedList.length > 0"
+              class="card-head-action"
+              @click="uncollectedExpanded = !uncollectedExpanded"
+            >
+              <text>{{ uncollectedExpanded ? '收起' : '展开' }}</text>
+              <wd-icon :name="uncollectedExpanded ? 'arrow-up' : 'arrow-down'" size="12" color="var(--pr-text-3)" />
             </view>
           </view>
-        </view>
-      </view>
-      <view v-if="uncollectedList.length === 0" class="completed-tip">
-        <text class="completed-icon">✓</text>
-        <text class="completed-text">本月收租已完成</text>
-      </view>
-    </view>
+        </template>
 
-    <!-- 快捷操作 -->
-    <view class="quick-actions">
-      <view class="quick-action-btn" @click="goToAddProperty">
-        <text class="quick-action-icon">+</text>
-        <text class="quick-action-text">添加物业</text>
-      </view>
-      <view class="quick-action-btn" @click="goToStatistics">
-        <text class="quick-action-icon">📊</text>
-        <text class="quick-action-text">统计报表</text>
-      </view>
-      <view class="quick-action-btn" @click="backupData">
-        <text class="quick-action-icon">💾</text>
-        <text class="quick-action-text">数据备份</text>
-      </view>
-      <view class="quick-action-btn" @click="triggerImport">
-        <text class="quick-action-icon">📥</text>
-        <text class="quick-action-text">数据导入</text>
-      </view>
-      <view class="quick-action-btn" @click="exportSummary">
-        <text class="quick-action-icon">📤</text>
-        <text class="quick-action-text">导出当月汇总</text>
-      </view>
-    </view>
+        <view v-if="uncollectedList.length === 0" class="completed-tip">
+          <wd-icon name="check-circle-fill" size="28" color="var(--pr-success)" />
+          <text class="completed-text">本月收租已完成</text>
+        </view>
 
-    <!-- 月份选择弹窗 -->
-    <view v-if="showMonthPicker" class="modal-mask" @click="showMonthPicker = false">
-      <view class="modal-content" @click.stop>
-        <view class="modal-header">
-          <text class="text-large text-bold">选择月份</text>
-        </view>
-        <view class="year-selector flex-between margin-bottom">
-          <text class="arrow-btn" @click="pickerYear--">◀</text>
-          <text class="text-bold text-large">{{ pickerYear }}年</text>
-          <text class="arrow-btn" @click="pickerYear++">▶</text>
-        </view>
-        <view class="month-grid">
-          <view
-            v-for="m in 12"
-            :key="m"
-            class="month-item"
-            :class="{ active: pickerYear === currentYear && m === currentMonth }"
-            @click="selectMonth(pickerYear, m)"
+        <wd-collapse v-else-if="uncollectedExpanded" v-model="expandedTypes">
+          <wd-collapse-item
+            v-for="group in uncollectedGroups"
+            :key="group.type"
+            :name="group.type"
+            custom-body-class="uncollected-body"
           >
-            <text>{{ m }}月</text>
+            <template #title>
+              <view class="group-head">
+                <view class="group-head-left">
+                  <text class="group-name">{{ group.type }}</text>
+                  <wd-tag type="danger" variant="light" size="small">{{ group.items.length }}</wd-tag>
+                </view>
+                <text class="group-amount">¥{{ formatMoney(group.totalAmount) }}</text>
+              </view>
+            </template>
+
+            <view
+              v-for="item in group.items"
+              :key="item.propertyId"
+              class="uncollected-item"
+              @click="goToCollect(item.propertyId)"
+            >
+              <view class="uncollected-info">
+                <view class="item-title-row">
+                  <text class="item-name">{{ item.propertyName }}</text>
+                  <wd-tag v-if="item.status === 'partial'" type="warning" variant="light" size="small" custom-class="item-tag">
+                    部分
+                  </wd-tag>
+                </view>
+                <text class="item-sub">{{ item.tenantName || '未登记租客' }} · {{ item.address || '未填写地址' }}</text>
+              </view>
+              <view class="uncollected-right">
+                <text class="item-amount">¥{{ formatMoney(item.expectedAmount) }}</text>
+                <wd-button size="mini" type="primary" round @click.stop="goToCollect(item.propertyId)">去收租</wd-button>
+              </view>
+            </view>
+          </wd-collapse-item>
+        </wd-collapse>
+      </wd-card>
+
+      <!-- 快捷操作 -->
+      <wd-card custom-class="page-card quick-card">
+        <view class="quick-grid">
+          <view class="quick-item" @click="goToAddProperty">
+            <view class="quick-icon">
+              <wd-icon name="plus" size="20" color="var(--pr-primary)" />
+            </view>
+            <text class="quick-label">添加物业</text>
+          </view>
+          <view class="quick-item" @click="goToStatistics">
+            <view class="quick-icon quick-icon-green">
+              <wd-icon name="dashboard" size="20" color="var(--pr-success)" />
+            </view>
+            <text class="quick-label">统计报表</text>
+          </view>
+          <view class="quick-item" @click="backupData">
+            <view class="quick-icon quick-icon-orange">
+              <wd-icon name="download" size="20" color="var(--pr-warning)" />
+            </view>
+            <text class="quick-label">数据备份</text>
+          </view>
+          <view class="quick-item" @click="triggerImport">
+            <view class="quick-icon quick-icon-purple">
+              <wd-icon name="upload" size="20" color="#7C5CFC" />
+            </view>
+            <text class="quick-label">数据导入</text>
+          </view>
+          <view class="quick-item" @click="exportSummary">
+            <view class="quick-icon quick-icon-red">
+              <wd-icon name="file" size="20" color="var(--pr-danger)" />
+            </view>
+            <text class="quick-label">导出当月汇总</text>
           </view>
         </view>
-      </view>
+      </wd-card>
     </view>
-  </view>
+
+    <!-- 月份选择器 -->
+    <wd-datetime-picker
+      ref="monthPicker"
+      v-model="pickerDate"
+      type="year-month"
+      title="选择月份"
+      @confirm="onMonthConfirm"
+    />
+
+    <wd-toast />
+    <wd-dialog />
+  </wd-config-provider>
 </template>
 
 <script>
 import storage from '../../utils/storage.js'
 import excel from '../../utils/excel.js'
+import { themeVars, themeMode, BRAND_COLOR } from '../../utils/theme.js'
+import { useToast } from '@wot-ui/ui/components/wd-toast'
+import { useDialog } from '@wot-ui/ui/components/wd-dialog'
 
 export default {
+  setup() {
+    return {
+      toast: useToast(),
+      dialog: useDialog(),
+      themeMode
+    }
+  },
   data() {
     const { year, month } = storage.getCurrentYearMonth()
     return {
+      themeVars,
+      brandColor: BRAND_COLOR,
       currentYear: year,
       currentMonth: month,
       summary: {
@@ -188,10 +220,9 @@ export default {
         partialCount: 0,
         details: []
       },
-      showMonthPicker: false,
-      pickerYear: year,
+      pickerDate: new Date(year, month - 1, 1).getTime(),
       uncollectedExpanded: true,
-      collapsedTypes: {},
+      expandedTypes: ['出租屋', '商铺', '其他'],
       hasData: true
     }
   },
@@ -255,19 +286,8 @@ export default {
         }
       }
     },
-    toggleType(type) {
-      this.$set(this.collapsedTypes, type, !this.collapsedTypes[type])
-    },
     formatMoney(amount) {
       return storage.formatMoney(amount)
-    },
-    statusText(status) {
-      const map = { paid: '已收', partial: '部分收', unpaid: '未收' }
-      return map[status] || '未收'
-    },
-    statusTagClass(status) {
-      const map = { paid: 'tag-success', partial: 'tag-warning', unpaid: 'tag-danger' }
-      return map[status] || 'tag-danger'
     },
     prevMonth() {
       if (this.currentMonth === 1) {
@@ -287,10 +307,17 @@ export default {
       }
       this.loadSummary()
     },
-    selectMonth(year, month) {
-      this.currentYear = year
-      this.currentMonth = month
-      this.showMonthPicker = false
+    openMonthPicker() {
+      this.pickerDate = new Date(this.currentYear, this.currentMonth - 1, 1).getTime()
+      this.$nextTick(() => {
+        if (this.$refs.monthPicker) this.$refs.monthPicker.open()
+      })
+    },
+    onMonthConfirm(e) {
+      const d = new Date(e.value)
+      if (isNaN(d.getTime())) return
+      this.currentYear = d.getFullYear()
+      this.currentMonth = d.getMonth() + 1
       this.loadSummary()
     },
     goToDetail(id) {
@@ -307,74 +334,87 @@ export default {
     },
     async exportSummary() {
       if (this.summary.details.length === 0) {
-        uni.showToast({ title: '暂无数据可导出', icon: 'none' })
+        this.toast.info('暂无数据可导出')
         return
       }
-      uni.showLoading({ title: '导出中...' })
+      this.toast.loading('导出中...')
       try {
         await excel.generateSummaryExcel(this.currentYear, this.currentMonth)
-        uni.showToast({ title: '导出成功', icon: 'success' })
+        this.toast.close()
+        this.toast.success('导出成功')
       } catch (e) {
+        this.toast.close()
         console.error('导出失败', e)
-      } finally {
-        uni.hideLoading()
+        this.toast.error('导出失败')
       }
     },
-    backupData() {
-      uni.showModal({
-        title: '数据备份',
-        content: '将导出后端所有物业、租金记录、设置等数据为JSON文件，是否继续？',
-        success: async (res) => {
-          if (res.confirm) {
-            let backupObj
-            try {
-              backupObj = await storage.exportAllData()
-            } catch (e) {
-              return
-            }
-            const jsonStr = JSON.stringify(backupObj, null, 2)
-            const now = new Date()
-            const pad = (n) => String(n).padStart(2, '0')
-            const filename = `物业收租备份_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.json`
+    async backupData() {
+      let confirmed = false
+      try {
+        const res = await this.dialog.confirm({
+          title: '数据备份',
+          msg: '将导出后端所有物业、租金记录、设置等数据为JSON文件，是否继续？',
+          confirmButtonText: '继续导出',
+          cancelButtonText: '取消'
+        })
+        confirmed = res.action === 'confirm'
+      } catch (e) {
+        confirmed = false
+      }
+      if (!confirmed) return
 
-            // H5 环境使用 Blob 下载
-            // #ifdef H5
-            const blob = new Blob([jsonStr], { type: 'application/json' })
-            const url = URL.createObjectURL(blob)
-            const a = document.createElement('a')
-            a.href = url
-            a.download = filename
-            document.body.appendChild(a)
-            a.click()
-            document.body.removeChild(a)
-            URL.revokeObjectURL(url)
-            uni.showToast({ title: '备份成功', icon: 'success' })
-            // #endif
+      let backupObj
+      try {
+        backupObj = await storage.exportAllData()
+      } catch (e) {
+        return
+      }
+      const jsonStr = JSON.stringify(backupObj, null, 2)
+      const now = new Date()
+      const pad = (n) => String(n).padStart(2, '0')
+      const filename = `物业收租备份_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.json`
 
-            // #ifndef H5
-            uni.showToast({ title: '仅支持H5环境备份', icon: 'none' })
-            // #endif
-          }
-        }
-      })
+      // H5 环境使用 Blob 下载
+      // #ifdef H5
+      const blob = new Blob([jsonStr], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+      this.toast.success('备份成功')
+      // #endif
+
+      // #ifndef H5
+      this.toast.info('仅支持H5环境备份')
+      // #endif
     },
-    triggerImport() {
-      uni.showModal({
-        title: '数据导入',
-        content: '导入将覆盖当前所有数据，请确保已备份当前数据。是否继续？',
-        confirmColor: '#fa3534',
-        success: (res) => {
-          if (res.confirm) {
-            // #ifdef H5
-            this.createFileInput()
-            // #endif
+    async triggerImport() {
+      let confirmed = false
+      try {
+        const res = await this.dialog.confirm({
+          title: '数据导入',
+          msg: '导入将覆盖当前所有数据，请确保已备份当前数据。是否继续？',
+          confirmButtonText: '继续导入',
+          cancelButtonText: '取消',
+          confirmButtonProps: { type: 'danger' }
+        })
+        confirmed = res.action === 'confirm'
+      } catch (e) {
+        confirmed = false
+      }
+      if (!confirmed) return
 
-            // #ifndef H5
-            uni.showToast({ title: '仅支持H5环境导入', icon: 'none' })
-            // #endif
-          }
-        }
-      })
+      // #ifdef H5
+      this.createFileInput()
+      // #endif
+
+      // #ifndef H5
+      this.toast.info('仅支持H5环境导入')
+      // #endif
     },
     createFileInput() {
       // 动态创建 file input 元素
@@ -403,22 +443,22 @@ export default {
           const backupData = JSON.parse(e.target.result)
           const result = await storage.importAllData(backupData)
           if (result.success) {
-            uni.showToast({ title: result.message, icon: 'none', duration: 3000 })
+            this.toast.show({ msg: result.message, iconName: 'success', duration: 2500 })
             this.loadSummary()
           } else {
-            uni.showModal({
+            this.dialog.alert({
               title: '导入失败',
-              content: result.message,
-              showCancel: false
+              msg: result.message,
+              showCancelButton: false
             })
           }
         } catch (err) {
           const raw = (err && err.message) || ''
           const isJsonError = raw.indexOf('JSON') !== -1 || raw.indexOf('token') !== -1
-          uni.showModal({
+          this.dialog.alert({
             title: '导入失败',
-            content: (!raw || isJsonError) ? '文件格式不正确，请选择有效的备份文件' : raw,
-            showCancel: false
+            msg: (!raw || isJsonError) ? '文件格式不正确，请选择有效的备份文件' : raw,
+            showCancelButton: false
           })
         }
         // 清理 input 元素
@@ -426,7 +466,7 @@ export default {
         if (input) input.remove()
       }
       reader.onerror = () => {
-        uni.showToast({ title: '读取文件失败', icon: 'none' })
+        this.toast.error('读取文件失败')
         const input = document.getElementById('hiddenFileInput')
         if (input) input.remove()
       }
@@ -437,322 +477,273 @@ export default {
 </script>
 
 <style scoped>
-.month-selector {
-  text-align: center;
-}
-
-.arrow-btn {
-  font-size: 32rpx;
-  padding: 10rpx 30rpx;
-  color: #2979ff;
-}
-
-.summary-cards {
+.month-bar {
   display: flex;
   flex-direction: row;
-  gap: 12rpx;
-  margin-bottom: 20rpx;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 32rpx 28rpx;
+  padding: 20rpx 24rpx;
+  background: var(--pr-surface);
+  border-radius: 24rpx;
+  box-shadow: 0 8rpx 28rpx var(--pr-shadow);
 }
 
-.summary-card {
+.month-nav {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 50%;
+  background: var(--pr-primary-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.month-center {
   flex: 1;
-  border-radius: 16rpx;
-  padding: 24rpx 16rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
+.month-title {
+  font-size: 38rpx;
+  font-weight: 700;
+  color: var(--pr-text);
+  letter-spacing: 1rpx;
+}
+
+.month-sub {
+  font-size: 22rpx;
+  color: var(--pr-text-3);
+  margin-top: 4rpx;
+}
+
+.summary-cards {
+  display: flex;
+  flex-direction: row;
+  gap: 16rpx;
+  margin: 0 32rpx 28rpx;
+}
+
+.summary-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 26rpx 12rpx;
+  border-radius: 24rpx;
+  color: #ffffff;
+  box-shadow: 0 10rpx 24rpx rgba(31, 35, 41, 0.12);
+}
+
+.summary-primary {
+  background: linear-gradient(135deg, #2F6BFF 0%, #5C8BFF 100%);
+}
+
+.summary-success {
+  background: linear-gradient(135deg, #16A34A 0%, #34D399 100%);
+}
+
+.summary-danger {
+  background: linear-gradient(135deg, #EF4444 0%, #FB7185 100%);
+}
+
 .summary-label {
   font-size: 22rpx;
-  color: rgba(255, 255, 255, 0.85);
-  margin-bottom: 8rpx;
+  opacity: 0.88;
+  margin-bottom: 10rpx;
 }
 
 .summary-value {
-  font-size: 36rpx;
+  font-size: 34rpx;
   font-weight: 700;
-  color: #fff;
+  line-height: 1.2;
+  text-align: center;
+  word-break: break-all;
 }
 
 .summary-unit {
   font-size: 20rpx;
-  color: rgba(255, 255, 255, 0.7);
-  margin-top: 4rpx;
+  opacity: 0.75;
+  margin-top: 6rpx;
 }
 
-.bg-primary { background: linear-gradient(135deg, #2979ff, #1c6fe8); }
-.bg-success { background: linear-gradient(135deg, #19be6b, #16a05d); }
-.bg-danger { background: linear-gradient(135deg, #fa3534, #d63031); }
-
-.progress-bar {
-  margin: 10rpx 0;
+.card-sub {
+  font-size: 24rpx;
+  color: var(--pr-text-3);
 }
 
-.progress-bar-bg {
-  height: 16rpx;
-  background: #ebeef5;
-  border-radius: 8rpx;
-  overflow: hidden;
+.head-tag {
+  margin-left: 12rpx;
 }
 
-.progress-bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #19be6b, #2bd47e);
-  border-radius: 8rpx;
-  transition: width 0.3s ease;
-}
-
-.dot {
-  width: 16rpx;
-  height: 16rpx;
-  border-radius: 50%;
-  margin-right: 8rpx;
-}
-
-.dot-success { background: #19be6b; }
-.dot-warning { background: #ff9900; }
-.dot-danger { background: #fa3534; }
-
-.rent-item {
-  padding: 24rpx 0;
-  border-bottom: 1rpx solid #f0f0f0;
-}
-
-.rent-item:last-child {
-  border-bottom: none;
-}
-
-.collect-btn {
-  margin-top: 16rpx;
-  background: #2979ff;
-  color: #fff;
-  text-align: center;
-  padding: 12rpx 0;
-  border-radius: 8rpx;
-  font-size: 26rpx;
-}
-
-.uncollected-header {
+.progress-legend {
   display: flex;
   flex-direction: row;
-  justify-content: space-between;
   align-items: center;
-  padding-bottom: 16rpx;
-  border-bottom: 1rpx solid #f0f0f0;
-}
-
-.toggle-text {
-  font-size: 24rpx;
-  color: #909399;
-}
-
-.uncollected-list {
-  padding-top: 8rpx;
-}
-
-.type-group {
-  margin-bottom: 8rpx;
-}
-
-.type-group-header {
-  display: flex;
-  flex-direction: row;
   justify-content: space-between;
-  align-items: center;
-  padding: 16rpx 0;
-  border-bottom: 1rpx solid #f0f0f0;
-}
-
-.type-group-arrow {
-  font-size: 24rpx;
-  color: #909399;
-  margin-right: 8rpx;
-}
-
-.type-group-name {
-  font-size: 28rpx;
-  font-weight: 600;
-  color: #303133;
-}
-
-.type-group-amount {
-  font-size: 26rpx;
-  font-weight: 600;
-  color: #fa3534;
-}
-
-.type-group-body {
-  padding-top: 4rpx;
-}
-
-.uncollected-item {
-  padding: 20rpx 0;
-  border-bottom: 1rpx solid #f5f5f5;
-}
-
-.uncollected-item:last-child {
-  border-bottom: none;
-}
-
-.text-danger {
-  color: #fa3534;
+  margin-top: 20rpx;
 }
 
 .completed-tip {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 40rpx 0;
-}
-
-.completed-icon {
-  font-size: 64rpx;
-  color: #19be6b;
-  font-weight: bold;
-  margin-bottom: 12rpx;
+  gap: 12rpx;
+  padding: 28rpx 0 12rpx;
 }
 
 .completed-text {
-  font-size: 30rpx;
-  color: #19be6b;
-  font-weight: 600;
-}
-
-.fee-breakdown {
-  display: flex;
-  flex-direction: row;
-  gap: 12rpx;
-  flex-wrap: wrap;
-}
-
-.fee-breakdown-item {
-  flex: 1;
-  min-width: 160rpx;
-  background: #f5f6fa;
-  border-radius: 12rpx;
-  padding: 20rpx 16rpx;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.fee-breakdown-label {
-  font-size: 22rpx;
-  color: #909399;
-  margin-bottom: 8rpx;
-}
-
-.fee-breakdown-value {
   font-size: 28rpx;
   font-weight: 600;
-  color: #333;
+  color: var(--pr-success);
 }
 
-.quick-actions {
+.empty-hint {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: var(--pr-text-3);
+  text-align: center;
+}
+
+.group-head {
   display: flex;
   flex-direction: row;
-  flex-wrap: wrap;
-  gap: 20rpx;
-  margin-top: 10rpx;
-}
-
-.quick-action-btn {
-  flex: 1;
-  min-width: calc(50% - 10rpx);
-  background: #fff;
-  border-radius: 16rpx;
-  padding: 30rpx 0;
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.06);
+  justify-content: space-between;
+  width: 100%;
+  padding-right: 8rpx;
 }
 
-.quick-action-icon {
-  font-size: 48rpx;
-  margin-bottom: 8rpx;
-}
-
-.quick-action-text {
-  font-size: 26rpx;
-  color: #333;
-}
-
-.no-data-card {
+.group-head-left {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  padding: 80rpx 40rpx;
+  gap: 12rpx;
 }
 
-.no-data-icon {
-  font-size: 80rpx;
-  margin-bottom: 24rpx;
-}
-
-.no-data-text {
-  font-size: 32rpx;
-  color: #606266;
+.group-name {
+  font-size: 28rpx;
   font-weight: 600;
-  margin-bottom: 12rpx;
+  color: var(--pr-text);
 }
 
-.no-data-hint {
-  font-size: 24rpx;
-  color: #909399;
+.group-amount {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--pr-danger);
 }
 
-/* 弹窗样式 */
-.modal-mask {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+:deep(.uncollected-body) {
+  padding: 0 8rpx 8rpx;
+}
+
+.uncollected-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid var(--pr-border);
+}
+
+.uncollected-item:last-child {
+  border-bottom: none;
+}
+
+.uncollected-info {
+  flex: 1;
+  min-width: 0;
+  padding-right: 16rpx;
+}
+
+.item-title-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.item-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--pr-text);
+}
+
+.item-tag {
+  margin-left: 10rpx;
+}
+
+.item-sub {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: var(--pr-text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uncollected-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10rpx;
+  flex-shrink: 0;
+}
+
+.item-amount {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--pr-danger);
+}
+
+.quick-grid {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.quick-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.quick-icon {
+  width: 76rpx;
+  height: 76rpx;
+  border-radius: 24rpx;
+  background: var(--pr-primary-soft);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 999;
+  margin-bottom: 12rpx;
 }
 
-.modal-content {
-  background: #fff;
-  border-radius: 20rpx;
-  padding: 40rpx;
-  width: 80%;
-  max-width: 600rpx;
+.quick-icon-green {
+  background: var(--pr-success-soft);
 }
 
-.modal-header {
+.quick-icon-orange {
+  background: var(--pr-warning-soft);
+}
+
+.quick-icon-purple {
+  background: var(--pr-purple-soft);
+}
+
+.quick-icon-red {
+  background: var(--pr-danger-soft);
+}
+
+.quick-label {
+  font-size: 20rpx;
+  line-height: 1.3;
+  color: var(--pr-text-2);
   text-align: center;
-  margin-bottom: 30rpx;
-}
-
-.year-selector {
-  margin-bottom: 24rpx;
-  padding: 0 20rpx;
-}
-
-.month-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16rpx;
-}
-
-.month-item {
-  width: calc((100% - 48rpx) / 4);
-  text-align: center;
-  padding: 20rpx 0;
-  border-radius: 12rpx;
-  background: #f5f6fa;
-  font-size: 28rpx;
-}
-
-.month-item.active {
-  background: #2979ff;
-  color: #fff;
-  font-weight: 600;
 }
 </style>

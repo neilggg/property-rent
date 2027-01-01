@@ -1,240 +1,265 @@
 <template>
-  <view class="container">
-    <!-- 物业基本信息 -->
-    <view class="card">
-      <view class="flex-between margin-bottom">
-        <text class="text-bold text-large">{{ property.name }}</text>
-        <view class="tag tag-info">{{ property.type || '未分类' }}</view>
-      </view>
-      <view class="info-row">
-        <text class="info-label">地址</text>
-        <text class="info-value">{{ property.address }}</text>
-      </view>
-      <view class="info-row">
-        <text class="info-label">月租金</text>
-        <text class="info-value text-primary text-bold">{{ formatMoney(property.monthlyRent) }} 元</text>
-      </view>
-      <view class="info-row">
-        <text class="info-label">押金</text>
-        <text class="info-value">{{ formatMoney(property.deposit) }} 元</text>
-      </view>
-      <view class="info-row">
-        <text class="info-label">当前租客</text>
-        <text class="info-value">{{ property.tenantName || '未登记' }}</text>
-      </view>
-      <view class="info-row">
-        <text class="info-label">电话</text>
-        <text class="info-value" @click="callPhone">{{ property.tenantPhone || '无' }}</text>
-      </view>
-      <view class="info-row" v-if="property.tenantIdCard">
-        <text class="info-label">身份证</text>
-        <view class="id-card-row">
-          <text class="info-value">{{ showIdCard ? property.tenantIdCard : maskedIdCard }}</text>
-          <text class="eye-btn" @click="showIdCard = !showIdCard">{{ showIdCard ? '🙈' : '👁' }}</text>
+  <wd-config-provider :theme="themeMode" :theme-vars="themeVars" custom-class="app-page">
+    <app-sidebar active="property" back />
+    <app-breadcrumb :items="[{ label: '物业', url: '/pages/property/list' }, { label: '物业详情' }]" />
+    <app-theme-button />
+    <view class="page-body">
+      <!-- 头部信息 -->
+      <view class="hero-card">
+        <view class="hero-top">
+          <text class="hero-name">{{ property.name || '物业详情' }}</text>
+          <wd-tag size="small" bg-color="rgba(255,255,255,0.22)" color="#ffffff">
+            {{ property.type || '未分类' }}
+          </wd-tag>
         </view>
-      </view>
-      <view class="info-row">
-        <text class="info-label">租期</text>
-        <text class="info-value">{{ property.leaseStart || '未设置' }} 至 {{ property.leaseEnd || '未设置' }}</text>
-      </view>
-      <view class="info-row" v-if="property.notes">
-        <text class="info-label">备注</text>
-        <text class="info-value">{{ property.notes }}</text>
+        <view class="hero-rent">
+          <text class="hero-rent-value">{{ formatMoney(property.monthlyRent) }}</text>
+          <text class="hero-rent-unit">元/月</text>
+        </view>
       </view>
 
-      <!-- 历史租客按钮 -->
-      <view class="divider"></view>
-      <view class="history-btn" @click="goToTenantHistory">
-        <text>历史租客</text>
-        <text class="history-btn-arrow">▶</text>
+      <!-- 物业基本信息 -->
+      <wd-cell-group insert custom-class="form-group">
+        <wd-cell title="地址" :value="property.address || '-'" />
+        <wd-cell title="押金" :value="formatMoney(property.deposit) + ' 元'" />
+        <wd-cell title="当前租客" :value="property.tenantName || '未登记'" />
+        <wd-cell title="联系电话" :value="property.tenantPhone || '无'" is-link @click="callPhone" />
+        <wd-cell v-if="property.tenantIdCard" title="身份证号">
+          <view class="id-cell">
+            <text class="id-value">{{ showIdCard ? property.tenantIdCard : maskedIdCard }}</text>
+            <wd-icon
+              :name="showIdCard ? 'eye' : 'eye-invisible'"
+              size="18"
+              color="var(--pr-text-3)"
+              custom-class="id-eye"
+              @click="showIdCard = !showIdCard"
+            />
+          </view>
+        </wd-cell>
+        <wd-cell title="租期" :value="(property.leaseStart || '未设置') + ' 至 ' + (property.leaseEnd || '未设置')" />
+        <wd-cell v-if="property.notes" title="备注" :value="property.notes" />
+      </wd-cell-group>
+
+      <!-- 历史租客入口 -->
+      <wd-cell-group insert custom-class="form-group">
+        <wd-cell title="历史租客" value="查看" is-link prefix-icon="history" @click="goToTenantHistory" />
+      </wd-cell-group>
+
+      <!-- 编辑 / 删除 -->
+      <view class="action-row">
+        <wd-button type="primary" variant="soft" round icon="edit" custom-class="action-btn" @click="goToEdit">
+          编辑物业
+        </wd-button>
+        <wd-button type="danger" variant="soft" round icon="delete" custom-class="action-btn" @click="confirmDelete">
+          删除
+        </wd-button>
       </view>
 
-      <view class="divider"></view>
-      <view class="flex-row" style="gap: 20rpx;">
-        <view class="action-btn edit-btn" @click="goToEdit">
-          <text>编辑</text>
+      <!-- 年度选择 -->
+      <view class="year-bar">
+        <view class="year-nav" @click="prevYear">
+          <wd-icon name="arrow-left" size="14" color="var(--pr-primary)" />
         </view>
-        <view class="action-btn delete-btn" @click="confirmDelete">
-          <text>删除</text>
+        <text class="year-text">{{ currentYear }}年</text>
+        <view class="year-nav" @click="nextYear">
+          <wd-icon name="arrow-right" size="14" color="var(--pr-primary)" />
         </view>
-      </view>
-    </view>
-
-    <!-- 年度选择 -->
-    <view class="card">
-      <view class="flex-between">
-        <view class="flex-row" style="align-items: center; gap: 20rpx;">
-          <text class="arrow-btn" @click="prevYear">◀</text>
-          <text class="text-bold text-large">{{ currentYear }}年</text>
-          <text class="arrow-btn" @click="nextYear">▶</text>
-        </view>
-        <text class="text-primary text-small" @click="exportProperty">导出Excel</text>
-      </view>
-    </view>
-
-    <!-- 年度统计概览 -->
-    <view class="card">
-      <view class="flex-between margin-bottom">
-        <text class="text-bold">{{ currentYear }}年租金统计</text>
-      </view>
-      <view class="year-stats">
-        <view class="year-stat-item">
-          <text class="year-stat-label">年度应收</text>
-          <text class="year-stat-value text-primary">{{ formatMoney(yearStats.totalExpected) }}</text>
-        </view>
-        <view class="year-stat-item">
-          <text class="year-stat-label">年度实收</text>
-          <text class="year-stat-value text-success">{{ formatMoney(yearStats.totalCollected) }}</text>
-        </view>
-        <view class="year-stat-item">
-          <text class="year-stat-label">年度未收</text>
-          <text class="year-stat-value text-danger">{{ formatMoney(yearStats.totalUncollected) }}</text>
-        </view>
-      </view>
-      <view v-if="yearStats.totalExpected > 0" class="fee-summary">
-        <view class="fee-summary-item">
-          <text class="fee-summary-label">基础租金</text>
-          <text class="fee-summary-value">{{ formatMoney(yearStats.totalBaseRent) }}</text>
-        </view>
-        <view class="fee-summary-item">
-          <text class="fee-summary-label">电费</text>
-          <text class="fee-summary-value">{{ formatMoney(yearStats.totalElecFee) }}</text>
-        </view>
-        <view class="fee-summary-item">
-          <text class="fee-summary-label">水费</text>
-          <text class="fee-summary-value">{{ formatMoney(yearStats.totalWaterFee) }}</text>
-        </view>
-        <view class="fee-summary-item">
-          <text class="fee-summary-label">其他</text>
-          <text class="fee-summary-value">{{ formatMoney(yearStats.totalOtherFee) }}</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- 月度租金明细 -->
-    <view class="card">
-      <view class="flex-between margin-bottom">
-        <text class="text-bold text-large">月度租金明细</text>
+        <view class="flex-1"></view>
+        <wd-button size="small" variant="text" type="primary" icon="download" @click="exportProperty">
+          导出Excel
+        </wd-button>
       </view>
 
-      <view class="month-table">
-        <!-- 表头 -->
-        <view class="table-row table-header">
-          <text class="table-cell" style="flex: 0.5;">月份</text>
-          <text class="table-cell" style="flex: 1;">应收(元)</text>
-          <text class="table-cell" style="flex: 1;">实收(元)</text>
-          <text class="table-cell" style="flex: 0.8;">状态</text>
-          <text class="table-cell" style="flex: 1;">操作</text>
+      <!-- 年度统计概览 -->
+      <wd-card custom-class="page-card">
+        <template #title>
+          <text class="card-title">{{ currentYear }}年租金统计</text>
+        </template>
+        <view class="year-stats">
+          <view class="year-stat year-stat-primary">
+            <text class="year-stat-label">年度应收</text>
+            <text class="year-stat-value">{{ formatMoney(yearStats.totalExpected) }}</text>
+          </view>
+          <view class="year-stat year-stat-success">
+            <text class="year-stat-label">年度实收</text>
+            <text class="year-stat-value">{{ formatMoney(yearStats.totalCollected) }}</text>
+          </view>
+          <view class="year-stat year-stat-danger">
+            <text class="year-stat-label">年度未收</text>
+            <text class="year-stat-value">{{ formatMoney(yearStats.totalUncollected) }}</text>
+          </view>
         </view>
+        <view v-if="yearStats.totalExpected > 0" class="fee-summary">
+          <view class="fee-summary-item">
+            <text class="fee-summary-label">基础租金</text>
+            <text class="fee-summary-value">{{ formatMoney(yearStats.totalBaseRent) }}</text>
+          </view>
+          <view class="fee-summary-item">
+            <text class="fee-summary-label">电费</text>
+            <text class="fee-summary-value">{{ formatMoney(yearStats.totalElecFee) }}</text>
+          </view>
+          <view class="fee-summary-item">
+            <text class="fee-summary-label">水费</text>
+            <text class="fee-summary-value">{{ formatMoney(yearStats.totalWaterFee) }}</text>
+          </view>
+          <view class="fee-summary-item">
+            <text class="fee-summary-label">其他</text>
+            <text class="fee-summary-value">{{ formatMoney(yearStats.totalOtherFee) }}</text>
+          </view>
+        </view>
+      </wd-card>
 
-        <!-- 月份行 -->
-        <view
-          v-for="m in yearStats.months"
-          :key="m.month"
-          class="table-row-wrap"
-          :class="{ 'row-paid': m.status === 'paid', 'row-partial': m.status === 'partial', 'row-unpaid': m.status === 'unpaid' }"
-        >
-          <view class="table-row">
-            <view
-              class="table-cell month-cell"
-              style="flex: 0.5;"
-              :class="{ 'month-clickable': m.record != null }"
-              @click="m.record != null ? toggleMonth(m.month) : null"
-            >
-              <text v-if="m.record != null" class="toggle-arrow">{{ isMonthExpanded(m.month) ? '▼' : '▶' }}</text>
-              <text>{{ m.month }}月</text>
-            </view>
-            <text class="table-cell" style="flex: 1;">{{ formatMoney(m.expected) }}</text>
-            <text class="table-cell" style="flex: 1;">{{ formatMoney(m.collected) }}</text>
-            <view class="table-cell" style="flex: 0.8;">
-              <view class="tag" :class="statusTagClass(m.status)">
-                {{ statusText(m.status) }}
+      <!-- 月度租金明细 -->
+      <wd-card custom-class="page-card">
+        <template #title>
+          <text class="card-title">月度租金明细</text>
+        </template>
+
+        <view class="month-table">
+          <!-- 表头 -->
+          <view class="table-row table-header">
+            <text class="table-cell col-month">月份</text>
+            <text class="table-cell col-amount">应收(元)</text>
+            <text class="table-cell col-amount">实收(元)</text>
+            <text class="table-cell col-status">状态</text>
+            <text class="table-cell col-action">操作</text>
+          </view>
+
+          <!-- 月份行 -->
+          <view
+            v-for="m in yearStats.months"
+            :key="m.month"
+            class="month-block"
+            :class="'row-' + m.status"
+          >
+            <view class="table-row">
+              <view
+                class="table-cell col-month"
+                :class="{ 'month-clickable': m.record != null }"
+                @click="m.record != null ? toggleMonth(m.month) : null"
+              >
+                <wd-icon
+                  v-if="m.record != null"
+                  :name="isMonthExpanded(m.month) ? 'arrow-down' : 'arrow-right'"
+                  size="10"
+                  color="var(--pr-text-3)"
+                  custom-class="month-arrow"
+                />
+                <text>{{ m.month }}月</text>
+              </view>
+              <text class="table-cell col-amount">{{ formatMoney(m.expected) }}</text>
+              <text class="table-cell col-amount">{{ formatMoney(m.collected) }}</text>
+              <view class="table-cell col-status">
+                <wd-tag :type="statusTagType(m.status)" variant="light" size="small">
+                  {{ statusText(m.status) }}
+                </wd-tag>
+              </view>
+              <view class="table-cell col-action">
+                <wd-button
+                  v-if="m.status === 'paid'"
+                  size="mini"
+                  type="primary"
+                  variant="soft"
+                  @click="viewReceipt(m.record)"
+                >
+                  收据
+                </wd-button>
+                <wd-button v-else size="mini" type="primary" @click="goToCollect(m.month)">
+                  编辑
+                </wd-button>
               </view>
             </view>
-            <view class="table-cell" style="flex: 1;">
-              <view v-if="m.status === 'paid'" class="mini-btn" @click="viewReceipt(m.record)">
-                <text class="text-primary">打印收据</text>
+
+            <!-- 费用明细卡片（可折叠） -->
+            <view v-if="m.record != null && isMonthExpanded(m.month)" class="fee-detail-card">
+              <!-- 基础租金 -->
+              <view class="fee-detail-item fee-rent">
+                <view class="fee-detail-top">
+                  <text class="fee-detail-name">基础租金</text>
+                  <text class="fee-detail-amount">¥{{ formatMoney(m.baseRent) }}</text>
+                </view>
               </view>
-              <view v-else class="mini-btn collect-mini-btn" @click="goToCollect(m.month)">
-                <text>编辑</text>
+              <!-- 电费 -->
+              <view v-if="m.electricityFee > 0 && m.record" class="fee-detail-item fee-elec">
+                <view class="fee-detail-top">
+                  <text class="fee-detail-name">电费</text>
+                  <text class="fee-detail-amount">¥{{ formatMoney(m.electricityFee) }}</text>
+                </view>
+                <view class="fee-detail-info">
+                  <text class="fee-info-text">上月电表 {{ m.record.electricityPrevReading || 0 }} 度</text>
+                  <text class="fee-info-text">本月电表 {{ m.record.electricityCurrReading || 0 }} 度</text>
+                  <text class="fee-info-text">用电 {{ ((m.record.electricityCurrReading || 0) - (m.record.electricityPrevReading || 0)) }} 度</text>
+                  <text class="fee-info-text">单价 {{ m.record.electricityRate || 1.2 }} 元/度</text>
+                </view>
+              </view>
+              <!-- 水费 -->
+              <view v-if="m.waterFee > 0 && m.record" class="fee-detail-item fee-water">
+                <view class="fee-detail-top">
+                  <text class="fee-detail-name">水费</text>
+                  <text class="fee-detail-amount">¥{{ formatMoney(m.waterFee) }}</text>
+                </view>
+                <view class="fee-detail-info">
+                  <text class="fee-info-text">上月水表 {{ m.record.waterPrevReading || 0 }} 吨</text>
+                  <text class="fee-info-text">本月水表 {{ m.record.waterCurrReading || 0 }} 吨</text>
+                  <text class="fee-info-text">用水 {{ ((m.record.waterCurrReading || 0) - (m.record.waterPrevReading || 0)) }} 吨</text>
+                  <text class="fee-info-text">单价 {{ m.record.waterRate || 3.67 }} 元/吨</text>
+                </view>
+              </view>
+              <!-- 其他费用 -->
+              <view v-if="m.otherFee > 0" class="fee-detail-item fee-other">
+                <view class="fee-detail-top">
+                  <text class="fee-detail-name">其他费用</text>
+                  <text class="fee-detail-amount">¥{{ formatMoney(m.otherFee) }}</text>
+                </view>
+                <view v-if="m.otherFeeItems && m.otherFeeItems.length > 0" class="fee-detail-info">
+                  <text v-for="(item, idx) in m.otherFeeItems" :key="idx" class="fee-info-text">
+                    {{ item.name || '未命名' }}：¥{{ formatMoney(item.amount) }}
+                  </text>
+                </view>
+              </view>
+              <!-- 费用合计 -->
+              <view class="fee-detail-total">
+                <text class="fee-total-label">应收合计</text>
+                <text class="fee-total-value">¥{{ formatMoney(m.expected) }}</text>
               </view>
             </view>
           </view>
-          <!-- 费用明细卡片（可折叠） -->
-          <view v-if="m.record != null && isMonthExpanded(m.month)" class="fee-detail-card">
-            <!-- 基础租金 -->
-            <view class="fee-detail-item fee-rent">
-              <view class="fee-detail-top">
-                <text class="fee-detail-name">基础租金</text>
-                <text class="fee-detail-amount">¥{{ formatMoney(m.baseRent) }}</text>
-              </view>
-            </view>
-            <!-- 电费 -->
-            <view v-if="m.electricityFee > 0 && m.record" class="fee-detail-item fee-elec">
-              <view class="fee-detail-top">
-                <text class="fee-detail-name">电费</text>
-                <text class="fee-detail-amount">¥{{ formatMoney(m.electricityFee) }}</text>
-              </view>
-              <view class="fee-detail-info">
-                <text class="fee-info-text">上月电表 {{ m.record.electricityPrevReading || 0 }} 度</text>
-                <text class="fee-info-text">本月电表 {{ m.record.electricityCurrReading || 0 }} 度</text>
-                <text class="fee-info-text">用电 {{ ((m.record.electricityCurrReading || 0) - (m.record.electricityPrevReading || 0)) }} 度</text>
-                <text class="fee-info-text">单价 {{ m.record.electricityRate || 1.2 }} 元/度</text>
-              </view>
-            </view>
-            <!-- 水费 -->
-            <view v-if="m.waterFee > 0 && m.record" class="fee-detail-item fee-water">
-              <view class="fee-detail-top">
-                <text class="fee-detail-name">水费</text>
-                <text class="fee-detail-amount">¥{{ formatMoney(m.waterFee) }}</text>
-              </view>
-              <view class="fee-detail-info">
-                <text class="fee-info-text">上月水表 {{ m.record.waterPrevReading || 0 }} 吨</text>
-                <text class="fee-info-text">本月水表 {{ m.record.waterCurrReading || 0 }} 吨</text>
-                <text class="fee-info-text">用水 {{ ((m.record.waterCurrReading || 0) - (m.record.waterPrevReading || 0)) }} 吨</text>
-                <text class="fee-info-text">单价 {{ m.record.waterRate || 3.67 }} 元/吨</text>
-              </view>
-            </view>
-            <!-- 其他费用 -->
-            <view v-if="m.otherFee > 0" class="fee-detail-item fee-other">
-              <view class="fee-detail-top">
-                <text class="fee-detail-name">其他费用</text>
-                <text class="fee-detail-amount">¥{{ formatMoney(m.otherFee) }}</text>
-              </view>
-              <view v-if="m.otherFeeItems && m.otherFeeItems.length > 0" class="fee-detail-info">
-                <text v-for="(item, idx) in m.otherFeeItems" :key="idx" class="fee-info-text">
-                  {{ item.name || '未命名' }}：¥{{ formatMoney(item.amount) }}
-                </text>
-              </view>
-            </view>
-            <!-- 费用合计 -->
-            <view class="fee-detail-total">
-              <text class="fee-total-label">应收合计</text>
-              <text class="fee-total-value">¥{{ formatMoney(m.expected) }}</text>
-            </view>
+
+          <!-- 合计行 -->
+          <view class="table-row table-footer">
+            <text class="table-cell col-month text-bold">合计</text>
+            <text class="table-cell col-amount text-bold">{{ formatMoney(yearStats.totalExpected) }}</text>
+            <text class="table-cell col-amount text-bold">{{ formatMoney(yearStats.totalCollected) }}</text>
+            <text class="table-cell col-status"></text>
+            <text class="table-cell col-action"></text>
           </view>
         </view>
-
-        <!-- 合计行 -->
-        <view class="table-row table-footer">
-          <text class="table-cell text-bold" style="flex: 0.5;">合计</text>
-          <text class="table-cell text-bold" style="flex: 1;">{{ formatMoney(yearStats.totalExpected) }}</text>
-          <text class="table-cell text-bold" style="flex: 1;">{{ formatMoney(yearStats.totalCollected) }}</text>
-          <text class="table-cell" style="flex: 0.8;"></text>
-          <text class="table-cell" style="flex: 1;"></text>
-        </view>
-      </view>
+      </wd-card>
     </view>
-  </view>
+
+    <wd-toast />
+    <wd-dialog />
+  </wd-config-provider>
 </template>
 
 <script>
 import storage from '../../utils/storage.js'
 import excel from '../../utils/excel.js'
+import { themeVars, themeMode } from '../../utils/theme.js'
+import { useToast } from '@wot-ui/ui/components/wd-toast'
+import { useDialog } from '@wot-ui/ui/components/wd-dialog'
 
 export default {
+  setup() {
+    return {
+      toast: useToast(),
+      dialog: useDialog(),
+      themeMode
+    }
+  },
   data() {
     return {
+      themeVars,
       propertyId: '',
       property: {},
       currentYear: new Date().getFullYear(),
@@ -306,9 +331,9 @@ export default {
       const map = { paid: '已收', partial: '部分', unpaid: '未收' }
       return map[status] || '未收'
     },
-    statusTagClass(status) {
-      const map = { paid: 'tag-success', partial: 'tag-warning', unpaid: 'tag-danger' }
-      return map[status] || 'tag-danger'
+    statusTagType(status) {
+      const map = { paid: 'success', partial: 'warning', unpaid: 'danger' }
+      return map[status] || 'danger'
     },
     prevYear() {
       this.currentYear--
@@ -328,7 +353,7 @@ export default {
     },
     viewReceipt(record) {
       if (!record) {
-        uni.showToast({ title: '暂无收据', icon: 'none' })
+        this.toast.info('暂无收据')
         return
       }
       uni.navigateTo({ url: `/pages/rent/receipt?recordId=${record.id}` })
@@ -338,33 +363,40 @@ export default {
         uni.makePhoneCall({ phoneNumber: this.property.tenantPhone })
       }
     },
-    confirmDelete() {
-      uni.showModal({
-        title: '确认删除',
-        content: `确定要删除物业"${this.property.name}"吗？相关租金记录也会被删除。`,
-        confirmColor: '#fa3534',
-        success: async (res) => {
-          if (res.confirm) {
-            try {
-              await storage.deleteProperty(this.propertyId)
-              uni.showToast({ title: '已删除', icon: 'success' })
-              setTimeout(() => uni.navigateBack(), 1000)
-            } catch (e) {
-              console.error('删除物业失败', e)
-            }
-          }
-        }
-      })
+    async confirmDelete() {
+      let confirmed = false
+      try {
+        const res = await this.dialog.confirm({
+          title: '确认删除',
+          msg: `确定要删除物业"${this.property.name}"吗？相关租金记录也会被删除。`,
+          confirmButtonText: '删除',
+          cancelButtonText: '取消',
+          confirmButtonProps: { type: 'danger' }
+        })
+        confirmed = res.action === 'confirm'
+      } catch (e) {
+        confirmed = false
+      }
+      if (!confirmed) return
+
+      try {
+        await storage.deleteProperty(this.propertyId)
+        this.toast.success('已删除')
+        setTimeout(() => uni.navigateBack(), 1000)
+      } catch (e) {
+        console.error('删除物业失败', e)
+      }
     },
     async exportProperty() {
-      uni.showLoading({ title: '导出中...' })
+      this.toast.loading('导出中...')
       try {
         await excel.generatePropertyExcel(this.propertyId, this.currentYear)
-        uni.showToast({ title: '导出成功', icon: 'success' })
+        this.toast.close()
+        this.toast.success('导出成功')
       } catch (e) {
+        this.toast.close()
         console.error('导出失败', e)
-      } finally {
-        uni.hideLoading()
+        this.toast.error('导出失败')
       }
     }
   }
@@ -372,84 +404,114 @@ export default {
 </script>
 
 <style scoped>
-.info-row {
-  display: flex;
-  flex-direction: row;
-  padding: 12rpx 0;
-  border-bottom: 1rpx solid #f8f8f8;
+.hero-card {
+  margin: 0 32rpx 28rpx;
+  padding: 32rpx;
+  border-radius: 28rpx;
+  background: linear-gradient(135deg, #2F6BFF 0%, #5C8BFF 100%);
+  box-shadow: 0 12rpx 32rpx rgba(47, 107, 255, 0.28);
+  color: #ffffff;
 }
 
-.info-row:last-child {
-  border-bottom: none;
-}
-
-.info-label {
-  width: 140rpx;
-  color: #909399;
-  font-size: 26rpx;
-  flex-shrink: 0;
-}
-
-.info-value {
-  flex: 1;
-  font-size: 26rpx;
-  color: #333;
-}
-
-.id-card-row {
-  flex: 1;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-}
-
-.eye-btn {
-  font-size: 36rpx;
-  padding: 0 16rpx;
-  flex-shrink: 0;
-}
-
-/* 历史租客按钮 */
-.history-btn {
+.hero-top {
   display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  padding: 20rpx 24rpx;
-  background: #f0f7ff;
-  border-radius: 12rpx;
-  font-size: 28rpx;
-  font-weight: 600;
-  color: #2979ff;
+  gap: 16rpx;
 }
 
-.history-btn-arrow {
+.hero-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 38rpx;
+  font-weight: 700;
+  color: #ffffff;
+  word-break: break-all;
+}
+
+.hero-rent {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  margin-top: 20rpx;
+}
+
+.hero-rent-value {
+  font-size: 60rpx;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #ffffff;
+}
+
+.hero-rent-unit {
   font-size: 24rpx;
-  color: #2979ff;
+  margin-left: 10rpx;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.id-cell {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.id-value {
+  font-size: 28rpx;
+  color: var(--pr-text-2);
+  text-align: right;
+  word-break: break-all;
+}
+
+.id-eye {
+  margin-left: 16rpx;
+  flex-shrink: 0;
+}
+
+.action-row {
+  display: flex;
+  flex-direction: row;
+  gap: 20rpx;
+  margin: 0 32rpx 28rpx;
 }
 
 .action-btn {
   flex: 1;
-  text-align: center;
-  padding: 16rpx 0;
-  border-radius: 10rpx;
-  font-size: 28rpx;
 }
 
-.edit-btn {
-  background: #e8f0ff;
-  color: #2979ff;
+.year-bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin: 0 32rpx 28rpx;
+  padding: 14rpx 24rpx;
+  background: var(--pr-surface);
+  border-radius: 24rpx;
+  box-shadow: 0 8rpx 28rpx var(--pr-shadow);
 }
 
-.delete-btn {
-  background: #fef0f0;
-  color: #fa3534;
+.year-nav {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  background: var(--pr-primary-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.arrow-btn {
-  font-size: 28rpx;
-  padding: 6rpx 16rpx;
-  color: #2979ff;
+.year-text {
+  margin: 0 24rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--pr-text);
+}
+
+.card-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: var(--pr-text);
 }
 
 .year-stats {
@@ -458,34 +520,48 @@ export default {
   gap: 12rpx;
 }
 
-.year-stat-item {
+.year-stat {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 16rpx 0;
-  background: #f5f6fa;
-  border-radius: 12rpx;
+  padding: 20rpx 8rpx;
+  border-radius: 16rpx;
+  background: var(--pr-surface-2);
 }
 
 .year-stat-label {
   font-size: 22rpx;
-  color: #909399;
+  color: var(--pr-text-3);
   margin-bottom: 8rpx;
 }
 
 .year-stat-value {
   font-size: 30rpx;
   font-weight: 700;
+  color: var(--pr-text);
+  word-break: break-all;
+}
+
+.year-stat-primary .year-stat-value {
+  color: var(--pr-primary);
+}
+
+.year-stat-success .year-stat-value {
+  color: var(--pr-success);
+}
+
+.year-stat-danger .year-stat-value {
+  color: var(--pr-danger);
 }
 
 .fee-summary {
   display: flex;
   flex-direction: row;
   gap: 10rpx;
-  margin-top: 16rpx;
-  padding-top: 16rpx;
-  border-top: 1rpx solid #f0f0f0;
+  margin-top: 18rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx solid var(--pr-border);
 }
 
 .fee-summary-item {
@@ -494,20 +570,20 @@ export default {
   flex-direction: column;
   align-items: center;
   padding: 12rpx 0;
-  background: #fafbfc;
-  border-radius: 8rpx;
+  background: var(--pr-surface-3);
+  border-radius: 12rpx;
 }
 
 .fee-summary-label {
   font-size: 20rpx;
-  color: #909399;
+  color: var(--pr-text-3);
   margin-bottom: 4rpx;
 }
 
 .fee-summary-value {
   font-size: 24rpx;
   font-weight: 600;
-  color: #333;
+  color: var(--pr-text);
 }
 
 .month-table {
@@ -519,25 +595,98 @@ export default {
   flex-direction: row;
   align-items: center;
   padding: 16rpx 0;
-  border-bottom: 1rpx solid #f0f0f0;
 }
 
-.table-row-wrap {
-  padding: 0 8rpx;
-  border-bottom: 1rpx solid #f0f0f0;
+.table-header {
+  background: var(--pr-surface-2);
+  border-radius: 12rpx;
+  padding: 16rpx 0;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--pr-text-2);
+}
+
+.table-footer {
+  background: var(--pr-primary-soft);
+  border-radius: 12rpx;
+  padding: 16rpx 0;
+  margin-top: 8rpx;
+}
+
+.table-cell {
+  text-align: center;
+  font-size: 26rpx;
+  padding: 0 4rpx;
+  box-sizing: border-box;
+}
+
+.col-month {
+  flex: 0.9;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.col-amount {
+  flex: 1;
+}
+
+.col-status {
+  flex: 0.9;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.col-action {
+  flex: 1.1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.month-block {
+  border-bottom: 1rpx solid var(--pr-border);
+}
+
+.month-block:last-of-type {
+  border-bottom: none;
+}
+
+.month-clickable {
+  cursor: pointer;
+}
+
+.month-arrow {
+  margin-right: 4rpx;
+}
+
+.row-paid {
+  background: rgba(22, 163, 74, 0.035);
+}
+
+.row-partial {
+  background: rgba(245, 158, 11, 0.04);
+}
+
+.row-unpaid {
+  background: rgba(239, 68, 68, 0.03);
 }
 
 /* 水电费明细卡片 */
 .fee-detail-card {
-  margin: 8rpx 0 12rpx;
-  background: #f8f9fb;
-  border-radius: 12rpx;
-  padding: 16rpx 20rpx;
+  margin: 4rpx 0 16rpx;
+  background: var(--pr-surface-2);
+  border-radius: 16rpx;
+  padding: 16rpx 24rpx;
 }
 
 .fee-detail-item {
   padding: 14rpx 0;
-  border-bottom: 1rpx solid #eaecef;
+  border-bottom: 1rpx solid var(--pr-border);
 }
 
 .fee-detail-item:last-of-type {
@@ -549,50 +698,38 @@ export default {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8rpx;
+  margin-bottom: 6rpx;
 }
 
 .fee-detail-name {
-  font-size: 30rpx;
-  font-weight: 700;
-  color: #333;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--pr-text);
 }
 
 .fee-detail-amount {
-  font-size: 34rpx;
+  font-size: 32rpx;
   font-weight: 700;
 }
 
-.fee-elec .fee-detail-name {
-  color: #e6a23c;
-}
-
-.fee-elec .fee-detail-amount {
-  color: #e6a23c;
-}
-
-.fee-rent .fee-detail-name {
-  color: #2979ff;
-}
-
+.fee-rent .fee-detail-name,
 .fee-rent .fee-detail-amount {
-  color: #2979ff;
+  color: var(--pr-primary);
 }
 
-.fee-water .fee-detail-name {
-  color: #409eff;
+.fee-elec .fee-detail-name,
+.fee-elec .fee-detail-amount {
+  color: var(--pr-warning);
 }
 
+.fee-water .fee-detail-name,
 .fee-water .fee-detail-amount {
-  color: #409eff;
+  color: #3B82F6;
 }
 
-.fee-other .fee-detail-name {
-  color: #909399;
-}
-
+.fee-other .fee-detail-name,
 .fee-other .fee-detail-amount {
-  color: #909399;
+  color: var(--pr-text-2);
 }
 
 .fee-detail-info {
@@ -603,8 +740,8 @@ export default {
 }
 
 .fee-info-text {
-  font-size: 26rpx;
-  color: #606266;
+  font-size: 24rpx;
+  color: var(--pr-text-2);
   line-height: 1.6;
 }
 
@@ -613,88 +750,20 @@ export default {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  margin-top: 12rpx;
-  padding-top: 12rpx;
-  border-top: 2rpx solid #dcdfe6;
+  margin-top: 10rpx;
+  padding-top: 14rpx;
+  border-top: 2rpx solid var(--pr-border-strong);
 }
 
 .fee-total-label {
-  font-size: 30rpx;
+  font-size: 28rpx;
   font-weight: 700;
-  color: #333;
+  color: var(--pr-text);
 }
 
 .fee-total-value {
-  font-size: 36rpx;
+  font-size: 34rpx;
   font-weight: 700;
-  color: #fa3534;
-}
-
-.table-header {
-  background: #f5f6fa;
-  border-radius: 8rpx;
-  padding: 16rpx 8rpx;
-  font-weight: 600;
-  font-size: 26rpx;
-  color: #606266;
-}
-
-.table-footer {
-  background: #f0f7ff;
-  border-radius: 8rpx;
-  padding: 16rpx 8rpx;
-  border-bottom: none;
-  margin-top: 4rpx;
-}
-
-.table-cell {
-  text-align: center;
-  font-size: 28rpx;
-  padding: 0 4rpx;
-}
-
-.row-paid {
-  background: rgba(25, 190, 107, 0.04);
-}
-
-.row-partial {
-  background: rgba(255, 153, 0, 0.04);
-}
-
-.row-unpaid {
-  background: rgba(250, 53, 52, 0.03);
-}
-
-.mini-btn {
-  padding: 10rpx 20rpx;
-  border-radius: 8rpx;
-  background: #e8f0ff;
-  display: inline-block;
-  font-size: 26rpx;
-}
-
-.collect-mini-btn {
-  background: #2979ff;
-}
-
-.collect-mini-btn text {
-  color: #fff !important;
-}
-
-.month-cell {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 6rpx;
-}
-
-.month-clickable {
-  cursor: pointer;
-}
-
-.toggle-arrow {
-  font-size: 22rpx;
-  color: #909399;
+  color: var(--pr-danger);
 }
 </style>

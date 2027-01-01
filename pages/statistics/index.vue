@@ -1,135 +1,172 @@
 <template>
-  <view class="container">
-    <!-- 年度选择 -->
-    <view class="card">
-      <view class="flex-between">
-        <view class="flex-row" style="align-items: center; gap: 20rpx;">
-          <text class="arrow-btn" @click="prevYear">◀</text>
-          <text class="text-bold text-large">{{ currentYear }}年</text>
-          <text class="arrow-btn" @click="nextYear">▶</text>
+  <wd-config-provider :theme="themeMode" :theme-vars="themeVars" custom-class="app-page">
+    <app-sidebar active="statistics" />
+    <app-breadcrumb :items="[{ label: '统计', url: '/pages/statistics/index' }, { label: '统计报表' }]" />
+    <app-theme-button />
+    <view class="page-body">
+      <!-- 年度选择 -->
+      <view class="year-bar">
+        <view class="year-nav" @click="prevYear">
+          <wd-icon name="arrow-left" size="14" color="var(--pr-primary)" />
         </view>
-        <text class="text-primary text-small" @click="exportAll">导出年度报表</text>
+        <text class="year-text">{{ currentYear }}年</text>
+        <view class="year-nav" @click="nextYear">
+          <wd-icon name="arrow-right" size="14" color="var(--pr-primary)" />
+        </view>
+        <view class="flex-1"></view>
+        <wd-button size="small" variant="text" type="primary" icon="download" @click="exportAll">
+          导出年度报表
+        </wd-button>
       </view>
-    </view>
 
-    <!-- 年度概览 -->
-    <view class="card">
-      <view class="text-bold text-large margin-bottom">{{ currentYear }}年收租概览</view>
-      <view class="overview-grid">
-        <view class="overview-item">
-          <text class="overview-label">物业总数</text>
-          <text class="overview-value">{{ properties.length }}</text>
-          <text class="overview-unit">套</text>
-        </view>
-        <view class="overview-item">
-          <text class="overview-label">年度应收</text>
-          <text class="overview-value text-primary">{{ formatMoney(yearTotalExpected) }}</text>
-          <text class="overview-unit">元</text>
-        </view>
-        <view class="overview-item">
-          <text class="overview-label">年度实收</text>
-          <text class="overview-value text-success">{{ formatMoney(yearTotalCollected) }}</text>
-          <text class="overview-unit">元</text>
-        </view>
-        <view class="overview-item">
-          <text class="overview-label">年度未收</text>
-          <text class="overview-value text-danger">{{ formatMoney(yearTotalUncollected) }}</text>
-          <text class="overview-unit">元</text>
-        </view>
-      </view>
-      <view class="collection-rate">
-        <text class="text-small text-gray">收缴率</text>
-        <view class="rate-bar">
-          <view class="rate-fill" :style="{ width: collectionRate + '%' }"></view>
-        </view>
-        <text class="text-bold text-primary">{{ collectionRate }}%</text>
-      </view>
-    </view>
-
-    <!-- 月度收租柱状图 -->
-    <view class="card">
-      <view class="flex-between margin-bottom">
-        <text class="text-bold text-large">{{ currentYear }}年月度收租</text>
-        <text class="text-small text-gray">实收 / 未收</text>
-      </view>
-      <view v-if="maxMonthExpected > 0" class="chart">
-        <view v-for="item in monthlyChart" :key="item.month" class="chart-col">
-          <view class="chart-bar-wrap">
-            <view class="chart-bar-paid" :style="{ height: item.paidHeight + '%' }"></view>
-            <view class="chart-bar-unpaid" :style="{ height: item.unpaidHeight + '%' }"></view>
+      <!-- 年度概览 -->
+      <wd-card custom-class="page-card">
+        <template #title>
+          <text class="card-title">{{ currentYear }}年收租概览</text>
+        </template>
+        <view class="overview-grid">
+          <view class="overview-item">
+            <text class="overview-label">物业总数</text>
+            <view class="overview-num">
+              <text class="overview-value">{{ properties.length }}</text>
+              <text class="overview-unit">套</text>
+            </view>
           </view>
-          <text class="chart-label">{{ item.month }}月</text>
-        </view>
-      </view>
-      <view v-else class="empty-tip">暂无月度数据</view>
-      <view class="chart-legend">
-        <view class="legend-item"><view class="legend-dot legend-paid"></view><text>实收</text></view>
-        <view class="legend-item"><view class="legend-dot legend-unpaid"></view><text>未收</text></view>
-      </view>
-    </view>
-
-    <!-- 各物业年度汇总表 -->
-    <view class="card">
-      <view class="flex-between margin-bottom">
-        <text class="text-bold text-large">各物业年度汇总</text>
-      </view>
-
-      <view v-if="properties.length === 0" class="empty-tip">
-        暂无物业数据
-      </view>
-
-      <view v-else class="stats-table">
-        <!-- 表头 -->
-        <view class="table-row table-header">
-          <text class="table-cell" style="flex: 1.5;">物业名称</text>
-          <text class="table-cell" style="flex: 1;">已收</text>
-          <text class="table-cell" style="flex: 1;">未收</text>
-          <text class="table-cell" style="flex: 0.8;">收缴率</text>
-        </view>
-
-        <!-- 按物业类型分组 -->
-        <view v-for="group in groupedPropertyStats" :key="group.type">
-          <!-- 类型分组标题 -->
-          <view class="table-row type-group-header">
-            <text class="table-cell text-bold" style="flex: 1.5;">{{ group.type }}（{{ group.items.length }}套）</text>
-            <text class="table-cell text-bold text-success" style="flex: 1;">{{ formatMoney(group.totalCollected) }}</text>
-            <text class="table-cell text-bold text-danger" style="flex: 1;">{{ formatMoney(group.totalUnpaid) }}</text>
-            <text class="table-cell text-bold" style="flex: 0.8;">{{ group.rate }}%</text>
+          <view class="overview-item">
+            <text class="overview-label">年度应收</text>
+            <view class="overview-num">
+              <text class="overview-value primary">{{ formatMoney(yearTotalExpected) }}</text>
+              <text class="overview-unit">元</text>
+            </view>
           </view>
-
-          <!-- 该类型下的物业 -->
-          <view
-            v-for="prop in group.items"
-            :key="prop.id"
-            class="table-row"
-            @click="goToPropertyDetail(prop.id)"
-          >
-            <text class="table-cell text-small" style="flex: 1.5;">{{ prop.name }}</text>
-            <text class="table-cell text-small text-success" style="flex: 1;">{{ formatMoney(prop.collected) }}</text>
-            <text class="table-cell text-small text-danger" style="flex: 1;">{{ formatMoney(prop.unpaid) }}</text>
-            <text class="table-cell text-small" style="flex: 0.8;">{{ prop.rate }}%</text>
+          <view class="overview-item">
+            <text class="overview-label">年度实收</text>
+            <view class="overview-num">
+              <text class="overview-value success">{{ formatMoney(yearTotalCollected) }}</text>
+              <text class="overview-unit">元</text>
+            </view>
+          </view>
+          <view class="overview-item">
+            <text class="overview-label">年度未收</text>
+            <view class="overview-num">
+              <text class="overview-value danger">{{ formatMoney(yearTotalUncollected) }}</text>
+              <text class="overview-unit">元</text>
+            </view>
           </view>
         </view>
 
-        <!-- 合计行 -->
-        <view class="table-row table-footer">
-          <text class="table-cell text-bold" style="flex: 1.5;">合计</text>
-          <text class="table-cell text-bold text-success" style="flex: 1;">{{ formatMoney(yearTotalCollected) }}</text>
-          <text class="table-cell text-bold text-danger" style="flex: 1;">{{ formatMoney(yearTotalUncollected) }}</text>
-          <text class="table-cell text-bold" style="flex: 0.8;">{{ collectionRate }}%</text>
+        <view class="collection-rate">
+          <view class="rate-head">
+            <text class="rate-label">年度收缴率</text>
+            <text class="rate-value" :class="{ 'rate-good': collectionRate >= 80 }">{{ collectionRate }}%</text>
+          </view>
+          <wd-progress :percentage="collectionRate" :hide-text="true" :color="collectionRate >= 80 ? 'var(--pr-success)' : 'var(--pr-primary)'" />
         </view>
-      </view>
+      </wd-card>
+
+      <!-- 月度收租柱状图 -->
+      <wd-card custom-class="page-card">
+        <template #title>
+          <view class="card-head">
+            <text class="card-title">{{ currentYear }}年月度收租</text>
+            <text class="card-sub">实收 / 未收</text>
+          </view>
+        </template>
+        <view v-if="maxMonthExpected > 0" class="chart">
+          <view v-for="item in monthlyChart" :key="item.month" class="chart-col">
+            <view class="chart-bar-wrap">
+              <view class="chart-bar-unpaid" :style="{ height: item.unpaidHeight + '%' }"></view>
+              <view class="chart-bar-paid" :style="{ height: item.paidHeight + '%' }"></view>
+            </view>
+            <text class="chart-label">{{ item.month }}月</text>
+          </view>
+        </view>
+        <wd-empty v-else icon="empty" :icon-size="48" tip="暂无月度数据" />
+        <view class="chart-legend">
+          <view class="legend-item">
+            <view class="legend-dot legend-paid"></view>
+            <text>实收</text>
+          </view>
+          <view class="legend-item">
+            <view class="legend-dot legend-unpaid"></view>
+            <text>未收</text>
+          </view>
+        </view>
+      </wd-card>
+
+      <!-- 各物业年度汇总表 -->
+      <wd-card custom-class="page-card">
+        <template #title>
+          <view class="card-head">
+            <text class="card-title">各物业年度汇总</text>
+            <text v-if="properties.length > 0" class="card-sub">点击查看详情</text>
+          </view>
+        </template>
+
+        <wd-empty v-if="properties.length === 0" icon="folder" :icon-size="56" tip="暂无物业数据" />
+
+        <view v-else class="stats-table">
+          <!-- 表头 -->
+          <view class="table-row table-header">
+            <text class="table-cell col-name">物业名称</text>
+            <text class="table-cell col-money">已收</text>
+            <text class="table-cell col-money">未收</text>
+            <text class="table-cell col-rate">收缴率</text>
+          </view>
+
+          <!-- 按物业类型分组 -->
+          <view v-for="group in groupedPropertyStats" :key="group.type" class="group-block">
+            <view class="table-row type-group-header">
+              <text class="table-cell col-name text-bold">{{ group.type }}（{{ group.items.length }}套）</text>
+              <text class="table-cell col-money text-success text-bold">{{ formatMoney(group.totalCollected) }}</text>
+              <text class="table-cell col-money text-danger text-bold">{{ formatMoney(group.totalUnpaid) }}</text>
+              <text class="table-cell col-rate text-bold">{{ group.rate }}%</text>
+            </view>
+
+            <view
+              v-for="prop in group.items"
+              :key="prop.id"
+              class="table-row prop-row"
+              @click="goToPropertyDetail(prop.id)"
+            >
+              <text class="table-cell col-name prop-name">{{ prop.name }}</text>
+              <text class="table-cell col-money text-success">{{ formatMoney(prop.collected) }}</text>
+              <text class="table-cell col-money text-danger">{{ formatMoney(prop.unpaid) }}</text>
+              <text class="table-cell col-rate">{{ prop.rate }}%</text>
+            </view>
+          </view>
+
+          <!-- 合计行 -->
+          <view class="table-row table-footer">
+            <text class="table-cell col-name text-bold">合计</text>
+            <text class="table-cell col-money text-success text-bold">{{ formatMoney(yearTotalCollected) }}</text>
+            <text class="table-cell col-money text-danger text-bold">{{ formatMoney(yearTotalUncollected) }}</text>
+            <text class="table-cell col-rate text-bold">{{ collectionRate }}%</text>
+          </view>
+        </view>
+      </wd-card>
     </view>
-  </view>
+
+    <wd-toast />
+  </wd-config-provider>
 </template>
 
 <script>
 import storage from '../../utils/storage.js'
 import excel from '../../utils/excel.js'
+import { themeVars, themeMode } from '../../utils/theme.js'
+import { useToast } from '@wot-ui/ui/components/wd-toast'
 
 export default {
+  setup() {
+    return {
+      toast: useToast(),
+      themeMode
+    }
+  },
   data() {
     return {
+      themeVars,
       currentYear: new Date().getFullYear(),
       properties: [],
       propertyStats: []
@@ -237,17 +274,18 @@ export default {
     },
     async exportAll() {
       if (this.properties.length === 0) {
-        uni.showToast({ title: '暂无数据可导出', icon: 'none' })
+        this.toast.info('暂无数据可导出')
         return
       }
-      uni.showLoading({ title: '导出中...' })
+      this.toast.loading('导出中...')
       try {
         await excel.generateAllPropertiesExcel(this.currentYear)
-        uni.showToast({ title: '导出成功', icon: 'success' })
+        this.toast.close()
+        this.toast.success('导出成功')
       } catch (e) {
+        this.toast.close()
         console.error('导出失败', e)
-      } finally {
-        uni.hideLoading()
+        this.toast.error('导出失败')
       }
     }
   }
@@ -255,121 +293,137 @@ export default {
 </script>
 
 <style scoped>
-.arrow-btn {
-  font-size: 28rpx;
-  padding: 6rpx 16rpx;
-  color: #2979ff;
+.year-bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin: 0 32rpx 28rpx;
+  padding: 14rpx 24rpx;
+  background: var(--pr-surface);
+  border-radius: 24rpx;
+  box-shadow: 0 8rpx 28rpx var(--pr-shadow);
+}
+
+.year-nav {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  background: var(--pr-primary-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.year-text {
+  margin: 0 24rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--pr-text);
+}
+
+.card-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: var(--pr-text);
+}
+
+.card-sub {
+  font-size: 24rpx;
+  color: var(--pr-text-3);
 }
 
 .overview-grid {
   display: flex;
+  flex-direction: row;
   flex-wrap: wrap;
   gap: 16rpx;
 }
 
 .overview-item {
   flex: 1;
-  min-width: 45%;
+  min-width: calc(50% - 8rpx);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding: 20rpx 0;
-  background: #f5f6fa;
-  border-radius: 12rpx;
+  padding: 24rpx 20rpx;
+  background: var(--pr-surface-2);
+  border-radius: 16rpx;
 }
 
 .overview-label {
   font-size: 22rpx;
-  color: #909399;
-  margin-bottom: 8rpx;
+  color: var(--pr-text-3);
+  margin-bottom: 10rpx;
+}
+
+.overview-num {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  flex-wrap: wrap;
 }
 
 .overview-value {
   font-size: 36rpx;
   font-weight: 700;
+  color: var(--pr-text);
+  line-height: 1.2;
+  word-break: break-all;
+}
+
+.overview-value.primary {
+  color: var(--pr-primary);
+}
+
+.overview-value.success {
+  color: var(--pr-success);
+}
+
+.overview-value.danger {
+  color: var(--pr-danger);
 }
 
 .overview-unit {
   font-size: 20rpx;
-  color: #909399;
-  margin-top: 4rpx;
+  color: var(--pr-text-3);
+  margin-left: 6rpx;
 }
 
 .collection-rate {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 16rpx;
   margin-top: 24rpx;
-  padding: 20rpx;
-  background: #f5f6fa;
-  border-radius: 12rpx;
+  padding: 22rpx 24rpx;
+  background: var(--pr-surface-2);
+  border-radius: 16rpx;
 }
 
-.rate-bar {
-  flex: 1;
-  height: 20rpx;
-  background: #e0e0e0;
-  border-radius: 10rpx;
-  overflow: hidden;
-}
-
-.rate-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #2979ff, #19be6b);
-  border-radius: 10rpx;
-  transition: width 0.3s;
-}
-
-.stats-table {
-  width: 100%;
-}
-
-.table-row {
+.rate-head {
   display: flex;
   flex-direction: row;
   align-items: center;
-  padding: 16rpx 8rpx;
-  border-bottom: 1rpx solid #f0f0f0;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
 }
 
-.table-header {
-  background: #f5f6fa;
-  border-radius: 8rpx;
-  font-weight: 600;
-  font-size: 24rpx;
-  color: #606266;
-}
-
-.table-footer {
-  background: #f0f7ff;
-  border-radius: 8rpx;
-  border-bottom: none;
-  margin-top: 4rpx;
-}
-
-.type-group-header {
-  background: #f5f6fa;
-  border-top: 2rpx solid #dcdfe6;
-  border-bottom: 1rpx solid #dcdfe6;
-}
-
-.type-group-header .table-cell {
-  color: #303133;
+.rate-label {
   font-size: 26rpx;
+  color: var(--pr-text-2);
 }
 
-.table-cell {
-  text-align: center;
-  font-size: 24rpx;
-  padding: 0 4rpx;
+.rate-value {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--pr-primary);
+}
+
+.rate-value.rate-good {
+  color: var(--pr-success);
 }
 
 .chart {
   display: flex;
   flex-direction: row;
   align-items: flex-end;
-  height: 260rpx;
+  height: 280rpx;
   gap: 8rpx;
 }
 
@@ -384,37 +438,41 @@ export default {
 
 .chart-bar-wrap {
   width: 70%;
-  height: 210rpx;
+  height: 220rpx;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  border-radius: 8rpx 8rpx 0 0;
+  border-radius: 8rpx 8rpx 4rpx 4rpx;
   overflow: hidden;
-  background: #f5f6fa;
+  background: var(--pr-track);
 }
 
 .chart-bar-paid {
   width: 100%;
-  background: #19be6b;
+  background: linear-gradient(180deg, #34D399 0%, #16A34A 100%);
+  transition: height 0.3s ease;
+  min-height: 2rpx;
 }
 
 .chart-bar-unpaid {
   width: 100%;
-  background: #fa3534;
+  background: #FCA5A5;
+  transition: height 0.3s ease;
+  min-height: 2rpx;
 }
 
 .chart-label {
   font-size: 20rpx;
-  color: #909399;
-  margin-top: 8rpx;
+  color: var(--pr-text-3);
+  margin-top: 10rpx;
 }
 
 .chart-legend {
   display: flex;
   flex-direction: row;
   justify-content: flex-end;
-  gap: 24rpx;
-  margin-top: 16rpx;
+  gap: 28rpx;
+  margin-top: 20rpx;
 }
 
 .legend-item {
@@ -423,7 +481,7 @@ export default {
   align-items: center;
   gap: 8rpx;
   font-size: 22rpx;
-  color: #909399;
+  color: var(--pr-text-3);
 }
 
 .legend-dot {
@@ -432,6 +490,79 @@ export default {
   border-radius: 4rpx;
 }
 
-.legend-paid { background: #19be6b; }
-.legend-unpaid { background: #fa3534; }
+.legend-paid {
+  background: #16A34A;
+}
+
+.legend-unpaid {
+  background: #FCA5A5;
+}
+
+.stats-table {
+  width: 100%;
+}
+
+.table-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 18rpx 0;
+}
+
+.table-header {
+  background: var(--pr-surface-2);
+  border-radius: 12rpx;
+  padding: 16rpx 8rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--pr-text-2);
+}
+
+.table-footer {
+  background: var(--pr-primary-soft);
+  border-radius: 12rpx;
+  padding: 16rpx 8rpx;
+  margin-top: 8rpx;
+}
+
+.group-block {
+  border-bottom: 1rpx solid var(--pr-border);
+}
+
+.type-group-header {
+  background: var(--pr-surface-3);
+  padding: 16rpx 8rpx;
+  font-size: 26rpx;
+  color: var(--pr-text);
+}
+
+.prop-row {
+  padding: 18rpx 8rpx;
+  border-top: 1rpx solid var(--pr-border);
+}
+
+.prop-name {
+  color: var(--pr-primary);
+}
+
+.table-cell {
+  text-align: center;
+  font-size: 24rpx;
+  padding: 0 4rpx;
+  box-sizing: border-box;
+}
+
+.col-name {
+  flex: 1.5;
+  text-align: left;
+  padding-left: 12rpx;
+}
+
+.col-money {
+  flex: 1;
+}
+
+.col-rate {
+  flex: 0.8;
+}
 </style>
